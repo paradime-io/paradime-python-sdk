@@ -31,6 +31,13 @@ _LEGACY_DISABLED_ALGORITHMS = {"pubkeys": ["rsa-sha2-512", "rsa-sha2-256"]}
 # paramiko logs every connect and auth step at INFO; keep Bolt logs to our own lines.
 logging.getLogger("paramiko").setLevel(logging.WARNING)
 
+
+def _say(quiet: bool, log: Callable[[str], None], message: str) -> None:
+    """Human-readable progress. Skipped in quiet (--json) mode, so stdout stays pure JSON."""
+    if not quiet:
+        log(message)
+
+
 _DATE_TOKEN = re.compile(r"\{date(?::([^}]*))?\}")
 
 
@@ -110,7 +117,9 @@ def _fingerprint(key: "paramiko.PKey") -> str:
 
 
 @contextmanager
-def open_sftp(conn: SftpConnection) -> Generator["paramiko.SFTPClient", None, None]:
+def open_sftp(
+    conn: SftpConnection, quiet: bool = False
+) -> Generator["paramiko.SFTPClient", None, None]:
     """Open an SFTP session, verifying the server's host key when one is given."""
     import paramiko
 
@@ -150,7 +159,8 @@ def open_sftp(conn: SftpConnection) -> Generator["paramiko.SFTPClient", None, No
                     f"{server_key.get_name()} {_fingerprint(server_key)}."
                 )
         else:
-            console.warning(
+            warn = console.err_console.print if quiet else console.warning
+            warn(
                 f"No host key set; accepting {server_key.get_name()} {_fingerprint(server_key)} "
                 f"for {conn.host}. Set a host key to verify the server."
             )
@@ -204,6 +214,7 @@ def wait_for_files(
     interval_seconds: int = 60,
     min_files: int = 1,
     sleep: Callable[[float], None] = time.sleep,
+    quiet: bool = False,
 ) -> List[RemoteFile]:
     """
     Check for files matching ``pattern`` until at least ``min_files`` are found.
@@ -218,30 +229,41 @@ def wait_for_files(
     last_error: Optional[Exception] = None
     for attempt in range(1, max_attempts + 1):
         try:
-            with open_sftp(conn) as sftp:
+            with open_sftp(conn, quiet=quiet) as sftp:
                 files = list_remote_files(sftp, remote_path, pattern)
             last_error = None
             if len(files) >= min_files:
-                console.success(
+                _say(
+                    quiet,
+                    console.success,
                     f"Found {len(files)} file(s) matching {pattern} in {remote_path} "
-                    f"(attempt {attempt}/{max_attempts})."
+                    f"(attempt {attempt}/{max_attempts}).",
                 )
                 return files
-            console.info(
+            _say(
+                quiet,
+                console.info,
                 f"Attempt {attempt}/{max_attempts}: {len(files)} file(s) matching {pattern} "
-                f"in {remote_path}, need {min_files}."
+                f"in {remote_path}, need {min_files}.",
             )
         except (OSError, EOFError) as e:
             last_error = e
-            console.warning(f"Attempt {attempt}/{max_attempts}: could not check {remote_path}: {e}")
+            _say(
+                quiet,
+                console.warning,
+                f"Attempt {attempt}/{max_attempts}: could not check {remote_path}: {e}",
+            )
         if attempt < max_attempts:
-            console.info(f"Waiting {interval_seconds}s before the next check…")
+            _say(quiet, console.info, f"Waiting {interval_seconds}s before the next check…")
             sleep(interval_seconds)
 
-    message = (
-        f"No file matching {pattern} in {remote_path} after {max_attempts} attempt(s), "
-        f"{interval_seconds}s apart."
-    )
+    if max_attempts == 1:
+        message = f"No file matching {pattern} in {remote_path}."
+    else:
+        message = (
+            f"No file matching {pattern} in {remote_path} after {max_attempts} attempts, "
+            f"{interval_seconds}s apart."
+        )
     if last_error is not None:
         message += f" Last error: {last_error}"
     raise SftpFileNotFoundError(message)
@@ -257,6 +279,7 @@ def get_files(
     interval_seconds: int = 60,
     allow_empty: bool = False,
     sleep: Callable[[float], None] = time.sleep,
+    quiet: bool = False,
 ) -> List[Dict[str, str]]:
     """Download every file matching ``pattern`` from ``remote_path`` into ``local_dir``."""
     try:
@@ -267,16 +290,21 @@ def get_files(
             max_attempts=max_attempts,
             interval_seconds=interval_seconds,
             sleep=sleep,
+            quiet=quiet,
         )
     except SftpFileNotFoundError:
         if allow_empty:
-            console.warning(f"No file matching {pattern} in {remote_path}; nothing to download.")
+            _say(
+                quiet,
+                console.warning,
+                f"No file matching {pattern} in {remote_path}; nothing to download.",
+            )
             return []
         raise
 
     os.makedirs(local_dir, exist_ok=True)
     results = []
-    with open_sftp(conn) as sftp:
+    with open_sftp(conn, quiet=quiet) as sftp:
         for f in files:
             local_path = os.path.join(local_dir, f.name)
             sftp.get(f.path, local_path)
@@ -294,10 +322,11 @@ def get_files(
                 }
             )
 
-    console.table(
-        columns=["File", "Bytes", "Saved to"],
-        rows=[(r["file"], r["bytes"], r["local_path"]) for r in results],
-    )
+    if not quiet:
+        console.table(
+            columns=["File", "Bytes", "Saved to"],
+            rows=[(r["file"], r["bytes"], r["local_path"]) for r in results],
+        )
     return results
 
 
@@ -307,6 +336,7 @@ def put_files(
     local_pattern: str,
     remote_path: str,
     overwrite: bool = True,
+    quiet: bool = False,
 ) -> List[Dict[str, str]]:
     """Upload every local file matching the glob ``local_pattern`` into ``remote_path``."""
     local_files = sorted(p for p in glob.glob(local_pattern) if os.path.isfile(p))
@@ -314,12 +344,17 @@ def put_files(
         raise FileNotFoundError(f"No local file matches {local_pattern}.")
 
     results = []
-    with open_sftp(conn) as sftp:
-        existing = {f.name for f in list_remote_files(sftp, remote_path)}
+    with open_sftp(conn, quiet=quiet) as sftp:
+        if not overwrite:
+            # Check every file first, so a clash doesn't leave a partial upload behind.
+            existing = {f.name for f in list_remote_files(sftp, remote_path)}
+            clashes = [os.path.basename(p) for p in local_files if os.path.basename(p) in existing]
+            if clashes:
+                raise FileExistsError(
+                    f"Already in {remote_path}: {', '.join(clashes)}. Nothing was uploaded."
+                )
         for local_path in local_files:
             name = os.path.basename(local_path)
-            if name in existing and not overwrite:
-                raise FileExistsError(f"{name} already exists in {remote_path}.")
             remote_file = posixpath.join(remote_path, name)
             attrs = sftp.put(local_path, remote_file, confirm=True)
             results.append(
@@ -331,8 +366,9 @@ def put_files(
                 }
             )
 
-    console.table(
-        columns=["File", "Bytes", "Uploaded to"],
-        rows=[(r["file"], r["bytes"], r["remote_path"]) for r in results],
-    )
+    if not quiet:
+        console.table(
+            columns=["File", "Bytes", "Uploaded to"],
+            rows=[(r["file"], r["bytes"], r["remote_path"]) for r in results],
+        )
     return results

@@ -208,6 +208,7 @@ def sftp_get(
             max_attempts=max_attempts,
             interval_seconds=interval_seconds,
             allow_empty=allow_empty,
+            quiet=json_output,
         )
     except Exception as e:
         _fail(e, json_output)
@@ -253,7 +254,11 @@ def sftp_put(
         console.header(f"SFTP — {conn.host}", f"put {local_pattern} → {remote_path}")
     try:
         results = put_files(
-            conn, local_pattern=local_pattern, remote_path=remote_path, overwrite=overwrite
+            conn,
+            local_pattern=local_pattern,
+            remote_path=remote_path,
+            overwrite=overwrite,
+            quiet=json_output,
         )
     except Exception as e:
         _fail(e, json_output)
@@ -281,7 +286,7 @@ def sftp_list_files(
     conn = _build_connection(**conn_kwargs)
     pattern = render_pattern(file_pattern, _as_date(on_date))
     try:
-        with open_sftp(conn) as sftp:
+        with open_sftp(conn, quiet=json_output) as sftp:
             files = list_remote_files(sftp, remote_path, pattern)
     except Exception as e:
         _fail(e, json_output)

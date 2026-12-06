@@ -72,7 +72,7 @@ def _patch_server(monkeypatch: pytest.MonkeyPatch, states: List[Dict[str, Dict[s
     calls = {"n": 0}
 
     @contextmanager
-    def fake_open(conn: SftpConnection) -> Iterator[FakeSFTP]:
+    def fake_open(conn: SftpConnection, quiet: bool = False) -> Iterator[FakeSFTP]:
         i = min(calls["n"], len(states) - 1)
         calls["n"] += 1
         yield FakeSFTP(states[i])
@@ -140,7 +140,7 @@ def test_wait_for_files_survives_connection_errors(monkeypatch: pytest.MonkeyPat
     calls = {"n": 0}
 
     @contextmanager
-    def flaky_open(conn: SftpConnection) -> Iterator[FakeSFTP]:
+    def flaky_open(conn: SftpConnection, quiet: bool = False) -> Iterator[FakeSFTP]:
         calls["n"] += 1
         if calls["n"] == 1:
             raise OSError("Connection reset by peer")
@@ -155,7 +155,7 @@ def test_wait_for_files_survives_connection_errors(monkeypatch: pytest.MonkeyPat
 
 def test_wait_for_files_reports_last_connection_error(monkeypatch: pytest.MonkeyPatch) -> None:
     @contextmanager
-    def broken_open(conn: SftpConnection) -> Iterator[FakeSFTP]:
+    def broken_open(conn: SftpConnection, quiet: bool = False) -> Iterator[FakeSFTP]:
         raise OSError("No route to host")
         yield  # pragma: no cover
 
@@ -316,3 +316,52 @@ def test_commands_are_registered() -> None:
     for name in ("sftp-get", "sftp-put", "sftp-list-files"):
         assert name in run.commands
     assert "sftp-sensor" not in run.commands
+
+
+# --- fixes from the end-to-end run -----------------------------------------------
+
+
+def test_one_attempt_message_has_no_interval(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_server(monkeypatch, [{"/in": {}}])
+    with pytest.raises(SftpFileNotFoundError) as e:
+        wait_for_files(CONN, remote_path="/in", pattern="x.csv", sleep=lambda s: None)
+    assert str(e.value) == "No file matching x.csv in /in."
+
+
+def test_no_overwrite_uploads_nothing_when_any_file_clashes(monkeypatch, tmp_path) -> None:
+    server = {"/out": {"b.csv": b"old"}}
+    _patch_server(monkeypatch, [server])
+    (tmp_path / "a.csv").write_bytes(b"a")
+    (tmp_path / "b.csv").write_bytes(b"b")
+    with pytest.raises(FileExistsError, match="Nothing was uploaded"):
+        put_files(CONN, local_pattern=str(tmp_path / "*.csv"), remote_path="/out", overwrite=False)
+    assert server["/out"] == {"b.csv": b"old"}  # a.csv was not uploaded either
+
+
+def test_cli_json_output_is_pure_json(monkeypatch, tmp_path) -> None:
+    import json
+
+    _patch_server(monkeypatch, [{"/in": {}}, {"/in": {"m.csv": b"1\n"}}])
+    monkeypatch.setattr(sftp_mod.time, "sleep", lambda s: None)
+    result = CliRunner().invoke(
+        run,
+        [
+            "sftp-get",
+            "--remote-path",
+            "/in",
+            "--file-pattern",
+            "m.csv",
+            "--local-dir",
+            str(tmp_path),
+            "--max-attempts",
+            "3",
+            "--interval",
+            "0",
+            "--json",
+        ],
+        env={"SFTP_HOST": "h", "SFTP_USER": "u", "SFTP_PASSWORD": "p"},
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.stdout)
+    assert payload["success"] is True
+    assert payload["files"][0]["file"] == "m.csv"
