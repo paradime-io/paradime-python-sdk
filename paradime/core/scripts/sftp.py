@@ -4,6 +4,7 @@ import base64
 import fnmatch
 import glob
 import io
+import logging
 import os
 import posixpath
 import re
@@ -26,6 +27,9 @@ AUTH_TYPES = (AUTH_USERNAME_PASSWORD, AUTH_KEY_PAIR)
 # Older servers only accept the SHA-1 "ssh-rsa" signature. Turning off the
 # SHA-2 variants makes the client fall back to it.
 _LEGACY_DISABLED_ALGORITHMS = {"pubkeys": ["rsa-sha2-512", "rsa-sha2-256"]}
+
+# paramiko logs every connect and auth step at INFO; keep Bolt logs to our own lines.
+logging.getLogger("paramiko").setLevel(logging.WARNING)
 
 _DATE_TOKEN = re.compile(r"\{date(?::([^}]*))?\}")
 
