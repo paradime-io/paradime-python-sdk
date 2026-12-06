@@ -48,6 +48,7 @@ from paradime.cli.integrations.matillion import (
 )
 from paradime.cli.integrations.montecarlo import montecarlo_artifacts_import
 from paradime.cli.integrations.power_bi import power_bi_list_datasets, power_bi_refresh
+from paradime.cli.integrations.sftp import sftp_get, sftp_list_files, sftp_put
 from paradime.cli.integrations.tableau import (
     tableau_list_datasources,
     tableau_list_workbooks,
@@ -120,3 +121,6 @@ run.add_command(aws_ecs_list)
 run.add_command(github_actions_trigger)
 run.add_command(github_actions_list)
 run.add_command(zapier_trigger)
+run.add_command(sftp_get)
+run.add_command(sftp_put)
+run.add_command(sftp_list_files)
