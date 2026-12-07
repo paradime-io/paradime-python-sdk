@@ -165,14 +165,18 @@ class BoltRunNodeExecution(BaseModel):
     execute_completed_at: Optional[str]
     execution_time: Optional[float]
     adapter_response: Optional[Dict[str, Any]]
+    schedule_slug: Optional[str]
+    run_elapsed_time: Optional[float]
+    generated_at: Optional[str]
+    args: Optional[Dict[str, Any]]
 
     class Config:
         alias_generator = _snake_to_camel
         allow_population_by_field_name = True
 
-    @validator("adapter_response", pre=True)
-    def _parse_adapter_response(cls, value: Any) -> Any:
-        # The API sends a JSON-encoded string.
+    @validator("adapter_response", "args", pre=True)
+    def _parse_json_string(cls, value: Any) -> Any:
+        # The API sends these as JSON-encoded strings.
         if isinstance(value, str):
             return json.loads(value) if value else None
         return value

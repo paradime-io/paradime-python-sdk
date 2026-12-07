@@ -22,6 +22,10 @@ def _node(unique_id: str, **overrides: Any) -> Dict[str, Any]:
         "executeCompletedAt": "2026-10-22T10:00:03+00:00",
         "executionTime": 2.5,
         "adapterResponse": '{"rows_affected": 3}',
+        "scheduleSlug": "nightly-build-a1b2c3",
+        "runElapsedTime": 38.6,
+        "generatedAt": "2026-10-22T10:00:04+00:00",
+        "args": '{"which": "build", "select": ["orders+"]}',
     }
     node.update(overrides)
     return node
@@ -71,6 +75,33 @@ def test_page_parses_node_and_adapter_response() -> None:
     assert node.resource_type == "model"
     assert node.execution_time == 2.5
     assert node.adapter_response == {"rows_affected": 3}
+    assert node.schedule_slug == "nightly-build-a1b2c3"
+    assert node.run_elapsed_time == 38.6
+    assert node.generated_at == "2026-10-22T10:00:04+00:00"
+    assert node.args == {"which": "build", "select": ["orders+"]}
+    assert "scheduleSlug" in bolt.client.query  # type: ignore[attr-defined, operator]
+
+
+def test_run_fields_can_be_null() -> None:
+    # Runs stored before the slug was recorded return null for it.
+    node = _node(
+        "model.proj.a", scheduleSlug=None, runElapsedTime=None, generatedAt=None, args=None
+    )
+    bolt = _bolt([_page([node], has_next_page=False, end_cursor=None)])
+
+    (parsed,) = bolt.get_run_node_executions_page(1).node_executions
+
+    assert parsed.schedule_slug is None
+    assert parsed.run_elapsed_time is None
+    assert parsed.generated_at is None
+    assert parsed.args is None
+
+
+def test_get_run_schedule_slug() -> None:
+    bolt = _bolt([{"boltRunStatus": {"scheduleSlug": "nightly-build-a1b2c3"}}])
+
+    assert bolt.get_run_schedule_slug(123) == "nightly-build-a1b2c3"
+    assert bolt.client.calls == [{"runId": 123}]  # type: ignore[attr-defined]
 
 
 def test_null_fields_and_missing_adapter_response() -> None:

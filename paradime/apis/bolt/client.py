@@ -673,6 +673,31 @@ class BoltClient:
 
         return BoltRunState.from_str(response_json["state"])
 
+    def get_run_schedule_slug(self, run_id: int) -> Optional[str]:
+        """
+        Retrieves the slug of the schedule that a run belongs to.
+
+        Args:
+            run_id (int): The ID of the run.
+
+        Returns:
+            Optional[str]: The slug of the schedule, or None if the run has no schedule.
+        """
+
+        query = """
+            query boltRunStatus($runId: Int!) {
+                boltRunStatus(runId: $runId) {
+                    scheduleSlug
+                }
+            }
+        """
+
+        response_json = self.client._call_gql(query=query, variables={"runId": int(run_id)})[
+            "boltRunStatus"
+        ]
+
+        return response_json["scheduleSlug"]
+
     def list_run_commands(self, run_id: int) -> List[BoltCommand]:
         """
         Retrieves the list of command level details for a given run.
@@ -766,6 +791,10 @@ class BoltClient:
                             executeCompletedAt
                             executionTime
                             adapterResponse
+                            scheduleSlug
+                            runElapsedTime
+                            generatedAt
+                            args
                         }
                         cursor
                     }
