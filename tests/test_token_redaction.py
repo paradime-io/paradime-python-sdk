@@ -189,7 +189,10 @@ def _cli_leaks(result: Any) -> List[str]:
 
 
 @pytest.mark.usefixtures("cli_env")
-def test_the_welcome_panel_shows_the_endpoint_without_the_company_token() -> None:
+def test_the_welcome_panel_shows_the_endpoint_without_the_company_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cli_module, "_stderr_is_terminal", lambda: True)
     result = CliRunner().invoke(cli_module.cli, ["version"])
 
     assert result.exit_code == 0, result.output
