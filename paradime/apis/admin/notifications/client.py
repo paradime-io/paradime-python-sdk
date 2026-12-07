@@ -4,14 +4,12 @@ from paradime.apis.admin.notifications.types import (
     ALERT_NOTIFICATIONS_FIELDS,
     SLACK_INSTALLATION_FIELDS,
     AlertCategory,
-    AlertFrequency,
     AlertNotifications,
     DisconnectSlackInput,
     EmailAlertDestinationInput,
     SetAlertNotificationsInput,
     SlackAlertDestinationInput,
     SlackInstallation,
-    TeamsAlertDestinationInput,
 )
 from paradime.apis.admin.transport import AdminTransport
 from paradime.apis.admin.types import serialize_input
@@ -19,7 +17,7 @@ from paradime.apis.admin.types import serialize_input
 
 class AdminNotificationsClient:
     """
-    Where a workspace's alerts go: Slack, Microsoft Teams and email.
+    Where a workspace's alerts go: Slack and email.
     """
 
     def __init__(self, transport: AdminTransport) -> None:
@@ -123,10 +121,7 @@ class AdminNotificationsClient:
         *,
         slack_channel_ids: Optional[Sequence[str]] = None,
         slack_user_ids: Optional[Sequence[str]] = None,
-        teams_webhook_names: Optional[Sequence[str]] = None,
         email_enabled: Optional[bool] = None,
-        email_addresses: Optional[Sequence[str]] = None,
-        frequency: Optional[AlertFrequency] = None,
         workspace_uid: Optional[str] = None,
     ) -> AlertNotifications:
         """
@@ -138,12 +133,7 @@ class AdminNotificationsClient:
             slack_channel_ids (Sequence[str], optional): Slack channel ids. Given with or
                 without `slack_user_ids`, it replaces the Slack destination.
             slack_user_ids (Sequence[str], optional): Slack user ids.
-            teams_webhook_names (Sequence[str], optional): Names of Microsoft Teams webhooks
-                already added in the workspace's settings. Slack and Teams can't both be set;
-                to switch, set the other one to an empty list in the same call.
-            email_enabled (bool, optional): Whether alert emails go to the workspace admins.
-            email_addresses (Sequence[str], optional): Other addresses that get alert emails.
-            frequency (AlertFrequency, optional): How often alerts are sent.
+            email_enabled (bool, optional): Whether alert emails are on.
             workspace_uid (str, optional): The workspace to change, for a company API key.
 
         Returns:
@@ -165,19 +155,8 @@ class AdminNotificationsClient:
             destinations["slack"] = SlackAlertDestinationInput(
                 channel_ids=list(slack_channel_ids or []), user_ids=list(slack_user_ids or [])
             )
-        if teams_webhook_names is not None:
-            destinations["teams"] = TeamsAlertDestinationInput(
-                webhook_names=list(teams_webhook_names)
-            )
-        email: Dict[str, Any] = {}
         if email_enabled is not None:
-            email["is_enabled"] = email_enabled
-        if email_addresses is not None:
-            email["addresses"] = list(email_addresses)
-        if email:
-            destinations["email"] = EmailAlertDestinationInput(**email)
-        if frequency is not None:
-            destinations["frequency"] = AlertFrequency(frequency)
+            destinations["email"] = EmailAlertDestinationInput(is_enabled=email_enabled)
         notifications_input = SetAlertNotificationsInput(category=category, **destinations)
         response = self.transport.execute(
             query, {"input": serialize_input(notifications_input)}, workspace_uid=workspace_uid

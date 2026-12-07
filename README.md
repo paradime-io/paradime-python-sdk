@@ -231,22 +231,12 @@ only by `create`, so store it then. `paradime.admin.budgets` sets, lists and del
 DinoAI credit budgets for the company (`platform=True`), a workspace, a person, every agent of
 a workspace, or one agent; a target with no budget is unlimited.
 
-`paradime.admin.notifications.set_alert_notifications` routes a workspace's alerts to Slack
-channels and users, Microsoft Teams webhooks (by the names added in the workspace's settings),
-the workspace admins by email, or other email addresses, and sets how often they are sent. A
-destination left out keeps its value. Slack and Teams can't both be set: to switch, set the
-other one to an empty list in the same call.
-
 ```python
 from paradime.apis.admin.api_keys.types import ApiKeyCapabilityGroup
-from paradime.apis.admin.notifications.types import AlertFrequency
 
 created = paradime.admin.api_keys.create("ci", [ApiKeyCapabilityGroup.MANAGE_BOLT_SCHEDULES])
 print(created.token)
 paradime.admin.budgets.set(50_000, agent_slug="analyst")
-paradime.admin.notifications.set_alert_notifications(
-    email_addresses=["oncall@acme.com"], frequency=AlertFrequency.HOURLY
-)
 ```
 
 ## Examples

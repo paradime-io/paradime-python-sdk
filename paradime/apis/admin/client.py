@@ -41,7 +41,7 @@ class AdminClient:
         jobs (AdminJobsClient): Async jobs, and waiting for them.
         users (AdminUsersClient): Users, their invitations and roles, and auto-join domains.
         api_keys (AdminApiKeysClient): Workspace and company API keys.
-        notifications (AdminNotificationsClient): Slack, Microsoft Teams and email alerts.
+        notifications (AdminNotificationsClient): Slack and email alerts.
         bolt (AdminBoltClient): UI-defined schedules, schedule deploys and Trigger URLs.
         integrations (AdminIntegrationsClient): Integrations, DinoAI agent integrations and
             external secret managers.

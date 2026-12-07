@@ -29,7 +29,7 @@ from paradime.apis.admin.integrations.types import (
     LookerIntegrationInput,
     LookerSettings,
 )
-from paradime.apis.admin.notifications.types import AlertCategory, AlertFrequency
+from paradime.apis.admin.notifications.types import AlertCategory, SetAlertNotificationsInput
 from paradime.apis.admin.users.types import (
     USER_FIELDS,
     AdminUser,
@@ -43,6 +43,7 @@ from paradime.apis.bolt.types import (
     BoltNotificationsInput,
     BoltSelfHealingConfigInput,
 )
+from paradime.tools.pydantic import ValidationError
 
 
 class TestUsers:
@@ -205,56 +206,19 @@ class TestNotifications:
         assert result.category == AlertCategory.BOLT_SYSTEM
         assert result.slack is not None and result.slack.channel_ids == ["C1"]
 
-    def test_set_alert_notifications_sends_teams_email_addresses_and_frequency(self) -> None:
-        notifications = {
-            "category": "BOLT_SYSTEM",
-            "slack": {"channelIds": [], "userIds": []},
-            "teams": {"webhookNames": ["alerts"]},
-            "email": {"isEnabled": False, "addresses": ["oncall@example.com"]},
-            "frequency": "HOURLY",
-        }
-        admin, transport = _admin({"setAlertNotifications": {"alertNotifications": notifications}})
-
-        result = admin.notifications.set_alert_notifications(
-            slack_channel_ids=[],
-            teams_webhook_names=["alerts"],
-            email_addresses=["oncall@example.com"],
-            frequency=AlertFrequency.HOURLY,
-        )
-
-        assert transport.calls[0].variables == {
-            "input": {
-                "category": "BOLT_SYSTEM",
-                "slack": {"channelIds": [], "userIds": []},
-                "teams": {"webhookNames": ["alerts"]},
-                "email": {"addresses": ["oncall@example.com"]},
-                "frequency": "HOURLY",
-            }
-        }
-        assert result.teams is not None and result.teams.webhook_names == ["alerts"]
-        assert result.email is not None and result.email.addresses == ["oncall@example.com"]
-        assert result.frequency == AlertFrequency.HOURLY
-
-    def test_get_alert_notifications_reads_teams_email_addresses_and_frequency(self) -> None:
+    def test_alerts_have_no_microsoft_teams_destination(self) -> None:
         admin, transport = _admin(
-            {
-                "workspace": {
-                    "alertNotifications": {
-                        "category": "BOLT_SYSTEM",
-                        "teams": {"webhookNames": []},
-                        "email": {"isEnabled": True, "addresses": []},
-                        "frequency": "EVERY_15_MINUTES",
-                    }
-                }
-            }
+            {"workspace": {"alertNotifications": {"category": "BOLT_SYSTEM", "email": None}}}
         )
 
-        result = admin.notifications.get_alert_notifications()
+        admin.notifications.get_alert_notifications()
 
-        for field in ("teams", "webhookNames", "addresses", "frequency"):
-            assert field in transport.calls[0].query
-        assert result is not None and result.frequency == AlertFrequency.EVERY_15_MINUTES
-        assert result.teams is not None and result.teams.webhook_names == []
+        assert "msTeams" not in transport.calls[0].query
+        assert not hasattr(admin.notifications, "set_ms_teams_webhook")
+        with pytest.raises(ValidationError):
+            SetAlertNotificationsInput.parse_obj(
+                {"category": "BOLT_SYSTEM", "msTeams": {"webhookNames": ["alerts"]}}
+            )
 
     def test_get_slack(self) -> None:
         admin, transport = _admin(
