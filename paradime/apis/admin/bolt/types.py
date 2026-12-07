@@ -10,6 +10,8 @@ from paradime.apis.admin.types import (
     EnvironmentLink,
 )
 
+_NOTIFICATION_FIELDS = "channel events templateSlug team"
+
 BOLT_SCHEDULE_DEFINITION_FIELDS = f"""
     slug
     name
@@ -26,6 +28,11 @@ BOLT_SCHEDULE_DEFINITION_FIELDS = f"""
     isSuspended
     triggerOnMerge
     triggerOnWebhook
+    notifications {{
+        emailNotifications {{ {_NOTIFICATION_FIELDS} }}
+        slackNotifications {{ {_NOTIFICATION_FIELDS} }}
+        teamsNotifications {{ {_NOTIFICATION_FIELDS} }}
+    }}
     updatedAt
 """
 
@@ -48,6 +55,19 @@ TRIGGER_URL_FIELDS = f"""
 TRIGGER_URL_LINKS = frozenset({"schedule"})
 
 
+class BoltScheduleNotification(AdminModel):
+    channel: str
+    events: List[str]
+    template_slug: Optional[str] = None
+    team: Optional[str] = None
+
+
+class BoltScheduleNotifications(AdminModel):
+    email_notifications: List[BoltScheduleNotification] = []
+    slack_notifications: List[BoltScheduleNotification] = []
+    teams_notifications: List[BoltScheduleNotification] = []
+
+
 class BoltScheduleDefinition(AdminModel):
     slug: str
     name: str
@@ -62,6 +82,7 @@ class BoltScheduleDefinition(AdminModel):
     is_suspended: Optional[bool] = None
     trigger_on_merge: Optional[bool] = None
     trigger_on_webhook: Optional[bool] = None
+    notifications: Optional[BoltScheduleNotifications] = None
     updated_at: Optional[datetime] = None
 
 

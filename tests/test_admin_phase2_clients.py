@@ -311,6 +311,32 @@ class TestBolt:
         assert "updateBoltScheduleDefinition(input: $input)" in transport.calls[0].query
         assert "$input: UpdateBoltScheduleDefinitionInput!" in transport.calls[0].query
 
+    def test_a_schedule_reads_back_its_notifications(self) -> None:
+        stored = {
+            "slug": "nightly",
+            "name": "Nightly",
+            "notifications": {
+                "emailNotifications": [
+                    {"channel": "oncall@example.com", "events": ["failed"], "templateSlug": None}
+                ],
+                "slackNotifications": [],
+                "teamsNotifications": [
+                    {"channel": "General", "events": ["sla"], "templateSlug": None, "team": "Data"}
+                ],
+            },
+        }
+        admin, transport = _admin(
+            {"workspace": {"boltSchedules": _connection([stored], None, False)}}
+        )
+
+        [schedule] = list(admin.bolt.list_schedules())
+
+        assert "teamsNotifications" in transport.calls[0].query
+        assert schedule.notifications is not None
+        assert schedule.notifications.email_notifications[0].channel == "oncall@example.com"
+        assert schedule.notifications.teams_notifications[0].team == "Data"
+        assert schedule.notifications.slack_notifications == []
+
     def test_create_schedule_sends_the_slug_only_when_given(self) -> None:
         stored = {"slug": "nightly", "name": "Nightly", "schedule": "0 1 * * *"}
         admin, transport = _admin(
