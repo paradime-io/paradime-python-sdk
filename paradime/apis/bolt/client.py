@@ -246,7 +246,8 @@ class BoltClient:
         Args:
             name (str): Human-readable schedule name shown in the Bolt UI.
             schedule (str): Cron expression (e.g. ``"0 1 * * *"``) or the literal ``"OFF"`` for manual-only runs.
-            environment (str): Name of the environment to run in (e.g. ``"production"``).
+            environment (str): Slug of the Bolt environment to run in. ``list_environments()``
+                returns the workspace's environments and their slugs.
             commands (List[str]): Commands the schedule should run, in order (e.g. ``["dbt run", "dbt test"]``).
             git_branch (Optional[str]): Git branch the run should check out. Defaults to the environment's branch.
             description (Optional[str]): Free-text description shown in the UI.
@@ -275,7 +276,7 @@ class BoltClient:
             >>> slug = paradime.bolt.create_schedule(
             ...     name="Nightly build",
             ...     schedule="0 1 * * *",
-            ...     environment="production",
+            ...     environment="production-env-slug",  # a slug from list_environments()
             ...     commands=["dbt build"],
             ...     notifications=BoltNotificationsInput(
             ...         slack_notifications=[
@@ -1452,26 +1453,42 @@ class BoltClient:
             ``is_default`` marks the workspace default environment.
         """
         query = """
-            query listBoltEnvironments {
-                environments(environmentType: SCHEDULER) {
-                    ok
-                    environments {
-                        slug
-                        displayName
-                        isDefault
+            query listBoltEnvironments($after: String) {
+                workspace {
+                    environments(type: SCHEDULER, first: 500, after: $after) {
+                        edges {
+                            node {
+                                slug
+                                name
+                                isDefault
+                            }
+                        }
+                        pageInfo {
+                            hasNextPage
+                            endCursor
+                        }
                     }
                 }
             }
         """
-        response = self.client._call_gql(query=query)["environments"]
-        return [
-            BoltEnvironment(
-                slug=environment["slug"],
-                display_name=environment["displayName"],
-                is_default=environment["isDefault"],
-            )
-            for environment in response["environments"]
-        ]
+        environments: List[BoltEnvironment] = []
+        after: Optional[str] = None
+        while True:
+            workspace = self.client._call_gql(query=query, variables={"after": after})["workspace"]
+            connection = (workspace or {}).get("environments") or {}
+            for edge in connection.get("edges") or []:
+                node = edge["node"]
+                environments.append(
+                    BoltEnvironment(
+                        slug=node["slug"],
+                        display_name=node["name"],
+                        is_default=bool(node.get("isDefault")),
+                    )
+                )
+            page_info = connection.get("pageInfo") or {}
+            if not page_info.get("hasNextPage"):
+                return environments
+            after = page_info.get("endCursor")
 
     def create_schedule_slugs(self, display_names: List[str]) -> List[str]:
         """Mint slugs for a list of display names via the backend.
