@@ -1,15 +1,19 @@
 import json
+from datetime import datetime, timezone
 from typing import List
 
 import pytest
 from test_admin_clients import _admin, _connection
 from test_admin_transport import FakeResponse, _error, _transport
 
+from paradime.apis.admin.api_keys.types import ApiKeyCapabilityGroup
 from paradime.apis.admin.bolt.types import TRIGGER_URL_FIELDS, BoltScheduleDefinition
+from paradime.apis.admin.budgets.types import ConsumptionBudgetScope, ConsumptionUnit
 from paradime.apis.admin.client import AdminClient
 from paradime.apis.admin.dinoai.types import (
     DINOAI_AGENT_DEFINITION_FIELDS,
     DinoAiAgentDefinition,
+    DinoAiAgentFallback,
     DinoAiAgentModel,
     DinoAiAgentSpecInput,
     DinoAiAgentToolGateInput,
@@ -25,7 +29,7 @@ from paradime.apis.admin.integrations.types import (
     LookerIntegrationInput,
     LookerSettings,
 )
-from paradime.apis.admin.notifications.types import AlertCategory, SetAlertNotificationsInput
+from paradime.apis.admin.notifications.types import AlertCategory, AlertFrequency
 from paradime.apis.admin.users.types import (
     USER_FIELDS,
     AdminUser,
@@ -39,7 +43,6 @@ from paradime.apis.bolt.types import (
     BoltNotificationsInput,
     BoltSelfHealingConfigInput,
 )
-from paradime.tools.pydantic import ValidationError
 
 
 class TestUsers:
@@ -202,19 +205,56 @@ class TestNotifications:
         assert result.category == AlertCategory.BOLT_SYSTEM
         assert result.slack is not None and result.slack.channel_ids == ["C1"]
 
-    def test_alerts_have_no_microsoft_teams_destination(self) -> None:
-        admin, transport = _admin(
-            {"workspace": {"alertNotifications": {"category": "BOLT_SYSTEM", "email": None}}}
+    def test_set_alert_notifications_sends_teams_email_addresses_and_frequency(self) -> None:
+        notifications = {
+            "category": "BOLT_SYSTEM",
+            "slack": {"channelIds": [], "userIds": []},
+            "teams": {"webhookNames": ["alerts"]},
+            "email": {"isEnabled": False, "addresses": ["oncall@example.com"]},
+            "frequency": "HOURLY",
+        }
+        admin, transport = _admin({"setAlertNotifications": {"alertNotifications": notifications}})
+
+        result = admin.notifications.set_alert_notifications(
+            slack_channel_ids=[],
+            teams_webhook_names=["alerts"],
+            email_addresses=["oncall@example.com"],
+            frequency=AlertFrequency.HOURLY,
         )
 
-        admin.notifications.get_alert_notifications()
+        assert transport.calls[0].variables == {
+            "input": {
+                "category": "BOLT_SYSTEM",
+                "slack": {"channelIds": [], "userIds": []},
+                "teams": {"webhookNames": ["alerts"]},
+                "email": {"addresses": ["oncall@example.com"]},
+                "frequency": "HOURLY",
+            }
+        }
+        assert result.teams is not None and result.teams.webhook_names == ["alerts"]
+        assert result.email is not None and result.email.addresses == ["oncall@example.com"]
+        assert result.frequency == AlertFrequency.HOURLY
 
-        assert "msTeams" not in transport.calls[0].query
-        assert not hasattr(admin.notifications, "set_ms_teams_webhook")
-        with pytest.raises(ValidationError):
-            SetAlertNotificationsInput.parse_obj(
-                {"category": "BOLT_SYSTEM", "msTeams": {"webhookNames": ["alerts"]}}
-            )
+    def test_get_alert_notifications_reads_teams_email_addresses_and_frequency(self) -> None:
+        admin, transport = _admin(
+            {
+                "workspace": {
+                    "alertNotifications": {
+                        "category": "BOLT_SYSTEM",
+                        "teams": {"webhookNames": []},
+                        "email": {"isEnabled": True, "addresses": []},
+                        "frequency": "EVERY_15_MINUTES",
+                    }
+                }
+            }
+        )
+
+        result = admin.notifications.get_alert_notifications()
+
+        for field in ("teams", "webhookNames", "addresses", "frequency"):
+            assert field in transport.calls[0].query
+        assert result is not None and result.frequency == AlertFrequency.EVERY_15_MINUTES
+        assert result.teams is not None and result.teams.webhook_names == []
 
     def test_get_slack(self) -> None:
         admin, transport = _admin(
@@ -689,6 +729,23 @@ class TestDinoAi:
             "input": {"name": "Analyst", "spec": {"role": "r", "goal": "g", "backstory": "b"}}
         }
 
+    def test_agent_fallback_is_sent_and_read(self) -> None:
+        stored = {**AGENT, "fallback": "NONE"}
+        admin, transport = _admin(
+            {"createDinoAiAgentDefinition": {"dinoAiAgentDefinition": stored}}
+        )
+
+        agent = admin.dinoai.create_agent(
+            "Analyst",
+            DinoAiAgentSpecInput(
+                role="r", goal="g", backstory="b", fallback=DinoAiAgentFallback.NONE
+            ),
+        )
+
+        assert transport.calls[0].variables["input"]["spec"]["fallback"] == "NONE"
+        assert "fallback" in DINOAI_AGENT_DEFINITION_FIELDS.split()
+        assert agent.fallback == DinoAiAgentFallback.NONE
+
     def test_update_agent_replaces_the_definition_by_slug(self) -> None:
         admin, transport = _admin({"updateDinoAiAgentDefinition": {"dinoAiAgentDefinition": AGENT}})
 
@@ -855,3 +912,152 @@ def test_every_domain_is_on_the_admin_client() -> None:
         "setup_status",
     ):
         assert getattr(admin, domain).transport is admin.transport
+
+
+API_KEY = {
+    "id": "7",
+    "name": "ci",
+    "capabilities": ["usage:read"],
+    "createdAt": "2026-12-01T10:00:00",
+    "expiresAt": None,
+    "lastUsedAt": None,
+}
+COMPANY_API_KEY = {
+    **API_KEY,
+    "revokedAt": None,
+    "workspaces": {"edges": [{"node": {"uid": "w1"}}, {"node": {"uid": "w2"}}]},
+}
+
+
+class TestApiKeys:
+    def test_list_reads_the_workspace_keys(self) -> None:
+        admin, transport = _admin({"workspace": {"apiKeys": _connection([API_KEY], None, False)}})
+
+        keys = list(admin.api_keys.list(workspace_uid="w2"))
+
+        assert [k.id for k in keys] == ["7"]
+        assert transport.calls[0].variables == {"workspaceUid": "w2", "first": 100, "after": None}
+        assert transport.calls[0].workspace_uid == "w2"
+
+    def test_create_returns_the_token_once(self) -> None:
+        admin, transport = _admin({"createApiKey": {"apiKey": API_KEY, "token": "pd-secret-1"}})
+
+        created = admin.api_keys.create(
+            "ci",
+            [ApiKeyCapabilityGroup.VIEW_USAGE],
+            expires_at=datetime(2027, 1, 1, tzinfo=timezone.utc),
+        )
+
+        assert transport.calls[0].variables == {
+            "input": {
+                "name": "ci",
+                "capabilityGroups": ["VIEW_USAGE"],
+                "expiresAt": "2027-01-01T00:00:00+00:00",
+            }
+        }
+        assert created.token == "pd-secret-1" and created.api_key.id == "7"
+        assert "pd-secret-1" not in repr(created)
+
+    def test_revoke_sends_the_id(self) -> None:
+        admin, transport = _admin({"revokeApiKey": {"apiKey": API_KEY}})
+
+        admin.api_keys.revoke("7")
+
+        assert "mutation adminRevokeApiKey" in transport.calls[0].query
+        assert transport.calls[0].variables == {"input": {"id": "7"}}
+
+    def test_company_keys_are_account_wide(self) -> None:
+        admin, transport = _admin(
+            {"companyApiKeys": _connection([COMPANY_API_KEY], None, False)},
+            {"createCompanyApiKey": {"companyApiKey": COMPANY_API_KEY, "token": "tok"}},
+            {"revokeCompanyApiKey": {"companyApiKey": {**COMPANY_API_KEY, "workspaces": None}}},
+        )
+
+        keys = list(admin.api_keys.list_company())
+        created = admin.api_keys.create_company(
+            "ci", [ApiKeyCapabilityGroup.MANAGE_WORKSPACES], ["w1", "w2"]
+        )
+        revoked = admin.api_keys.revoke_company("7")
+
+        assert keys[0].workspace_uids == ["w1", "w2"]
+        assert transport.calls[1].variables == {
+            "input": {
+                "name": "ci",
+                "capabilityGroups": ["MANAGE_WORKSPACES"],
+                "workspaceUids": ["w1", "w2"],
+            }
+        }
+        assert created.company_api_key.workspace_uids == ["w1", "w2"]
+        assert revoked.workspace_uids == []
+        assert [call.workspace_uid for call in transport.calls] == [None, None, None]
+
+
+BUDGET = {
+    "unit": "DINOAI_CREDITS",
+    "scope": "AGENT",
+    "workspace": {"uid": "w1"},
+    "userUid": None,
+    "agentSlug": "analyst",
+    "monthlyAllowance": 5000,
+    "updatedAt": "2026-12-01T10:00:00+00:00",
+}
+
+
+class TestBudgets:
+    def test_list_filters_by_workspace_and_scope(self) -> None:
+        admin, transport = _admin({"consumptionBudgets": _connection([BUDGET], None, False)})
+
+        budgets = list(
+            admin.budgets.list(workspace_uid="w1", scopes=[ConsumptionBudgetScope.AGENT])
+        )
+
+        assert budgets[0].monthly_allowance == 5000
+        assert budgets[0].workspace is not None and budgets[0].workspace.uid == "w1"
+        assert transport.calls[0].variables == {
+            "unit": None,
+            "workspaceUid": "w1",
+            "scopes": ["AGENT"],
+            "first": 100,
+            "after": None,
+        }
+
+    @pytest.mark.parametrize(
+        "target, sent, header",
+        [
+            ({"platform": True}, {"platform": True}, None),
+            ({"workspace_uid": "w1"}, {"workspaceUid": "w1"}, None),
+            ({"user_uid": "u1", "workspace_uid": "w1"}, {"userUid": "u1"}, "w1"),
+            ({"all_agents": True}, {"allAgents": True}, None),
+            ({"agent_slug": "analyst", "workspace_uid": "w1"}, {"agentSlug": "analyst"}, "w1"),
+        ],
+    )
+    def test_set_names_one_target(self, target: dict, sent: dict, header: str) -> None:
+        admin, transport = _admin({"setConsumptionBudget": {"consumptionBudget": BUDGET}})
+
+        admin.budgets.set(5000, **target)
+
+        assert "mutation adminSetConsumptionBudget" in transport.calls[0].query
+        assert transport.calls[0].variables == {"input": {"target": sent, "monthlyAllowance": 5000}}
+        assert transport.calls[0].workspace_uid == header
+
+    def test_delete_sends_the_target_and_unit(self) -> None:
+        deleted = {**BUDGET, "monthlyAllowance": None, "updatedAt": None}
+        admin, transport = _admin({"deleteConsumptionBudget": {"consumptionBudget": deleted}})
+
+        budget = admin.budgets.delete(agent_slug="analyst", unit=ConsumptionUnit.DINOAI_CREDITS)
+
+        assert transport.calls[0].variables == {
+            "input": {"unit": "DINOAI_CREDITS", "target": {"agentSlug": "analyst"}}
+        }
+        assert budget.monthly_allowance is None
+
+    @pytest.mark.parametrize(
+        "target",
+        [{}, {"platform": True, "workspace_uid": "w1"}, {"user_uid": "u1", "agent_slug": "a"}],
+    )
+    def test_a_target_that_is_not_exactly_one_is_refused(self, target: dict) -> None:
+        admin, transport = _admin()
+
+        with pytest.raises(ValueError):
+            admin.budgets.set(1, **target)
+        assert transport.calls == []

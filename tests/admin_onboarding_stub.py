@@ -297,7 +297,9 @@ class StubAdminApi:
         alerts = {
             "category": notifications_input["category"],
             "slack": None,
+            "teams": None,
             "email": notifications_input.get("email"),
+            "frequency": notifications_input.get("frequency", "DAILY"),
         }
         return self.ok({"setAlertNotifications": {"alertNotifications": alerts}})
 

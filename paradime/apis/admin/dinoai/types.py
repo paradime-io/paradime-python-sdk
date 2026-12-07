@@ -21,6 +21,7 @@ DINOAI_AGENT_DEFINITION_FIELDS = f"""
     backstory
     model
     modelFamily
+    fallback
     environment {{
         {ENVIRONMENT_LINK_FIELDS}
     }}
@@ -85,6 +86,11 @@ class DinoAiAgentModel(OpenEnum):
     UNKNOWN = "UNKNOWN"
 
 
+class DinoAiAgentFallback(OpenEnum):
+    NONE = "NONE"
+    UNKNOWN = "UNKNOWN"
+
+
 class DinoAiAgentToolGateMode(OpenEnum):
     ALLOWLIST = "ALLOWLIST"
     DENYLIST = "DENYLIST"
@@ -142,6 +148,7 @@ class DinoAiAgentDefinition(AdminModel):
     backstory: Optional[str] = None
     model: Optional[DinoAiAgentModel] = None
     model_family: Optional[str] = None
+    fallback: Optional[DinoAiAgentFallback] = None
     environment: Optional[EnvironmentLink] = None
     tools: Optional[DinoAiAgentToolGate] = None
     mcp_tools: Optional[DinoAiAgentToolGate] = None
@@ -213,6 +220,7 @@ class DinoAiAgentSpecInput(AdminInputModel):
     version: Optional[int] = None
     model: Optional[DinoAiAgentModel] = None
     model_family: Optional[str] = None
+    fallback: Optional[DinoAiAgentFallback] = None
     environment: Optional[str] = None
     tools: Optional[DinoAiAgentToolGateInput] = None
     mcp_tools: Optional[DinoAiAgentToolGateInput] = None

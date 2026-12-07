@@ -17,14 +17,27 @@ ALERT_NOTIFICATIONS_FIELDS = """
         channelIds
         userIds
     }
+    teams {
+        webhookNames
+    }
     email {
         isEnabled
+        addresses
     }
+    frequency
 """
 
 
 class AlertCategory(OpenEnum):
     BOLT_SYSTEM = "BOLT_SYSTEM"
+    UNKNOWN = "UNKNOWN"
+
+
+class AlertFrequency(OpenEnum):
+    DAILY = "DAILY"
+    HOURLY = "HOURLY"
+    EVERY_15_MINUTES = "EVERY_15_MINUTES"
+    EVERY_OCCURRENCE = "EVERY_OCCURRENCE"
     UNKNOWN = "UNKNOWN"
 
 
@@ -48,14 +61,21 @@ class SlackAlertDestination(AdminModel):
     user_ids: List[str]
 
 
+class TeamsAlertDestination(AdminModel):
+    webhook_names: List[str]
+
+
 class EmailAlertDestination(AdminModel):
     is_enabled: Optional[bool] = None
+    addresses: Optional[List[str]] = None
 
 
 class AlertNotifications(AdminModel):
     category: AlertCategory
     slack: Optional[SlackAlertDestination] = None
+    teams: Optional[TeamsAlertDestination] = None
     email: Optional[EmailAlertDestination] = None
+    frequency: Optional[AlertFrequency] = None
 
 
 class DisconnectSlackInput(AdminInputModel):
@@ -67,11 +87,18 @@ class SlackAlertDestinationInput(AdminInputModel):
     user_ids: List[str] = []
 
 
+class TeamsAlertDestinationInput(AdminInputModel):
+    webhook_names: List[str] = []
+
+
 class EmailAlertDestinationInput(AdminInputModel):
-    is_enabled: bool
+    is_enabled: Optional[bool] = None
+    addresses: Optional[List[str]] = None
 
 
 class SetAlertNotificationsInput(AdminInputModel):
     category: AlertCategory
     slack: Optional[SlackAlertDestinationInput] = None
+    teams: Optional[TeamsAlertDestinationInput] = None
     email: Optional[EmailAlertDestinationInput] = None
+    frequency: Optional[AlertFrequency] = None

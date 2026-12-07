@@ -104,8 +104,8 @@ The command exits 0 only when every step succeeded (or, with `--allow-integratio
 ## Administration API
 
 On the Enterprise plan, `paradime.admin` manages workspaces, git, warehouse connections,
-environments, environment variables, usage, users, notifications, Bolt, integrations and
-DinoAI agents. Lists are iterators that read a page at a time, errors raise the
+environments, environment variables, usage, consumption budgets, users, API keys,
+notifications, Bolt, integrations and DinoAI agents. Lists are iterators that read a page at a time, errors raise the
 `AdminApiException` subclass of their code (for example `AdminValidationFailedException`,
 with the input path in `field`), and rate-limited requests are retried after the wait the
 server asks for.
@@ -223,6 +223,31 @@ paradime admin agent-integrations disconnect NOTION --yes
 
 The `--config` file holds one integration block, such as
 `metabase: {host: metabase.acme.com, apiKey: ...}`.
+
+`paradime.admin.api_keys` creates, lists and revokes workspace API keys (`create`, `list`,
+`revoke`) and, with a company API key, company API keys (`create_company`, `list_company`,
+`revoke_company`). A new key can never do more than the calling key, and its token is returned
+only by `create`, so store it then. `paradime.admin.budgets` sets, lists and deletes monthly
+DinoAI credit budgets for the company (`platform=True`), a workspace, a person, every agent of
+a workspace, or one agent; a target with no budget is unlimited.
+
+`paradime.admin.notifications.set_alert_notifications` routes a workspace's alerts to Slack
+channels and users, Microsoft Teams webhooks (by the names added in the workspace's settings),
+the workspace admins by email, or other email addresses, and sets how often they are sent. A
+destination left out keeps its value. Slack and Teams can't both be set: to switch, set the
+other one to an empty list in the same call.
+
+```python
+from paradime.apis.admin.api_keys.types import ApiKeyCapabilityGroup
+from paradime.apis.admin.notifications.types import AlertFrequency
+
+created = paradime.admin.api_keys.create("ci", [ApiKeyCapabilityGroup.MANAGE_BOLT_SCHEDULES])
+print(created.token)
+paradime.admin.budgets.set(50_000, agent_slug="analyst")
+paradime.admin.notifications.set_alert_notifications(
+    email_addresses=["oncall@acme.com"], frequency=AlertFrequency.HOURLY
+)
+```
 
 ## Examples
 
