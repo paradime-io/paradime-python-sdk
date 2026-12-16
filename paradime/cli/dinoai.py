@@ -103,7 +103,7 @@ def dinoai(
     if not sys.stdin.isatty() and not message:
         message = sys.stdin.read().strip()
     if not message and not (sys.stdin.isatty() and sys.stderr.isatty()) and not session:
-        raise click.UsageError("Pass --message or pipe a message on stdin.")
+        return
     client = get_cli_client_or_exit()
     session_id: Optional[str] = session
     # Track rendered messages by ts to dedup across poll iterations and turns,
@@ -160,7 +160,7 @@ def dinoai(
             if sys.stdin.isatty() and sys.stderr.isatty():
                 user_input = prompt_session.prompt("> ")
             else:
-                raise click.UsageError("Pass --message or pipe a message on stdin.")
+                return
         except (KeyboardInterrupt, EOFError):
             break
 

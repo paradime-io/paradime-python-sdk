@@ -106,7 +106,6 @@ def test_private_credentials_and_logout(tmp_path, words):
     [
         (["auth", "login"], "--with-token"),
         (["auth", "login", "--with-token"], "--endpoint"),
-        (["dinoai"], "--message"),
     ],
 )
 def test_noninteractive_errors(args, flag):
@@ -245,3 +244,8 @@ def test_artifact_streams(tmp_path, monkeypatch):
     assert (
         "Downloading" in result.stdout and "Artifact saved" in result.stdout and not result.stderr
     )
+
+
+def test_empty_dinoai_pipe():
+    result=invoke("dinoai",input="")
+    assert result.exit_code==0 and not result.output

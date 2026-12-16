@@ -38,7 +38,7 @@ def test_planted(rule):
         "R3": 2,
         "R5": 6,
         "R12": 2,
-        "R13": 3,
+        "R13": 4,
         "R8": 6,
         "R10": 2,
         "R16": 2,
@@ -437,6 +437,8 @@ def prompts(root):
     for path, owner, name, node, guards in calls(root):
         if not path.startswith("paradime/cli/"):
             continue
+        if owner == "dinoai" and name == "click.UsageError" and "--message" in ast.unparse(node):
+            errors.append(path)
         if name == "confirmed":
             errors.append(path)
         if LEGACY_PROMPTS.get(path.removeprefix("paradime/cli/").removesuffix(".py")) == owner:

@@ -3,3 +3,6 @@ click.confirm("Delete?")
 @confirmed("Delete?")
 def delete():
     pass
+def dinoai():
+    if not message:
+        raise click.UsageError("Pass --message")
