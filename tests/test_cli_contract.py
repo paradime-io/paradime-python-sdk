@@ -260,3 +260,8 @@ def test_base_help():
     for path, text in json.loads(Path(__file__).with_name("legacy_help.json").read_text()).items():
         result = invoke(*path.split(), "--help", terminal_width=80)
         assert result.exit_code == 0 and result.stdout == text and not result.stderr
+
+
+def test_bare_help():
+    result=invoke()
+    assert result.exit_code==0 and result.stdout==invoke("--help").stdout and not result.stderr

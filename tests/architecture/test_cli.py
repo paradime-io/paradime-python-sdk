@@ -39,7 +39,7 @@ def test_planted(rule):
         "R5": 6,
         "R12": 2,
         "R13": 4,
-        "R8": 6,
+        "R8": 7,
         "R10": 2,
         "R16": 2,
     }.get(rule, 1)
@@ -289,6 +289,7 @@ def conjuncts(node):
 
 def output(root):
     legacy = json.loads((HERE / "aliases.json").read_text())
+    root_calls = [name for _, owner, name, _, _ in calls(root) if owner == "cli"]
     errors = []
     for path, owner, name, node, guards in calls(root):
         if not path.startswith(("paradime/cli/", "paradime/version_check")):
@@ -316,6 +317,8 @@ def output(root):
         if re.search(noise, text + " " + owner if printing else name, re.I):
             if not terminal(guards, "stdout", "stderr") or (printing and not stderr):
                 errors.append(f"{path} {owner} {text}")
+    if root_calls and "ctx.get_help" not in root_calls:
+        errors.append("Missing bare help")
     return errors
 
 

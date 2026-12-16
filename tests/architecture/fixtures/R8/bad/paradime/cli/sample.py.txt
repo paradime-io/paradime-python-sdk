@@ -7,3 +7,5 @@ def info(message):
 console.header("new noise")
 def header(message):
     err_console.print(message)
+def cli(ctx):
+    click.echo("")

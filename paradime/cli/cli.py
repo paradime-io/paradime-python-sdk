@@ -25,6 +25,9 @@ class SDKGroup(click.Group):
 @click.pass_context
 def cli(ctx: click.Context) -> None:
     """Work seamlessly with Paradime from the command line."""
+    if ctx.invoked_subcommand is None:
+        click.echo(ctx.get_help())
+        return
     if ctx.invoked_subcommand == "agent":
         return
     if ctx.invoked_subcommand not in ("auth", "login"):
