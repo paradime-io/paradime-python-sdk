@@ -74,7 +74,26 @@ export PARADIME_API_KEY="YOUR_API_KEY"
 export PARADIME_API_SECRET="YOUR_API_SECRET
 ```
 
-Alternatively, run `paradime login` to be prompted for either set of credentials, which will be stored locally.
+Alternatively, run `paradime auth login` or `paradime login` in a terminal. The SDK saves credentials in `~/.paradime/credentials` with owner-only permissions. Use `paradime auth status` to check for saved credentials and `paradime auth logout` to remove them. Logout leaves environment variables alone.
+
+For scripts, prefer the environment variables above. To save a token from stdin, use `paradime auth login --with-token --endpoint URL`. For a legacy pair, supply the secret on the first line and the key on the second. Pass `--yes` to overwrite an existing file.
+
+### Command compatibility
+
+Existing schedules can keep using their current commands. These spellings call the same SDK handlers.
+
+| Existing command | New spelling |
+| --- | --- |
+| `paradime run tableau-refresh` | `paradime integration tableau refresh` |
+| `paradime bolt artifact` | `paradime bolt artifact download` |
+| `paradime admin usage` | `paradime admin usage show` |
+| `paradime admin setup-status` | `paradime admin setup-status show` |
+
+Run `paradime integration --help` to list tools. Use `paradime --version` for a short version string.
+
+The SDK keeps the `paradime` command. When a compatible native program is installed, the command can hand over to it. Set `PARADIME_NATIVE` to an absolute path to prefer a specific installation. Run `python -m paradime` to use the SDK directly. Neither the native program nor `paradime-ctl` is installed by the SDK. For `paradime agent`, set `PARADIME_CTL` to an absolute executable path or put `paradime-ctl` on PATH.
+
+Set `PARADIME_NO_UPDATE_CHECK=1` to skip update checks. The older `PARADIME_DISABLE_VERSION_CHECK=1` setting still works. Set `NO_COLOR` to turn colour off.
 
 ### Refreshing the catalog
 

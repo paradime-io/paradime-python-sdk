@@ -43,7 +43,7 @@ dependencies = [
 ]
 
 [project.scripts]
-paradime = "paradime.cli.cli:cli"
+paradime = "paradime.cli.handover:main"
 
 [dependency-groups]
 dev = [
