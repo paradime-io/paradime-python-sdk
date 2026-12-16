@@ -53,7 +53,10 @@ Fetch `origin/main` and the feature branch. Run the focused tests and the same v
 uv sync --all-groups
 uv run pytest tests/architecture -q
 uv run make verify
+UV_PYTHON=3.13 uv run --isolated make verify
 uv build
 ```
+
+Run `make verify` on the newest Python in the CI matrix too: linters read f-strings differently from 3.12 on.
 
 Use one line of five or six natural words per commit. No type prefix, body, trailers, co-author lines or tool attribution anywhere. Open draft PRs into `feature-paradime-command` with titles matching `ENG-<n> <summary>`. Check every PR against these rules. Record and fix misses in the same PR following the ledger.

@@ -85,8 +85,8 @@ def test_discovery_order_and_original_arguments(tmp_path, environment):
         "print('x'*1000000)",
         "time.sleep(12)",
         "sys.exit(1)",
-        f"print({json.dumps(dict(META,contract_version='2.0'))!r})",
-        f"print({json.dumps(dict(META,version='0.0.1'))!r})",
+        f"print({json.dumps(dict(META, contract_version='2.0'))!r})",
+        f"print({json.dumps(dict(META, version='0.0.1'))!r})",
     ],
 )
 def test_incompatible_or_unresponsive_native_falls_back(environment, tmp_path, probe):
