@@ -2,7 +2,6 @@ import hashlib
 import json
 import os
 import selectors
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -162,8 +161,12 @@ def main() -> None:
 
 def dispatch(program: str, args: tuple[str, ...]) -> None:
     override = os.getenv("PARADIME_CTL")
-    ctl_path = override if override and os.path.isabs(override) else shutil.which(program)
-    if ctl_path:
+    if override is not None and not Path(override).is_absolute():
+        raise click.ClickException("PARADIME_CTL must be an absolute path.")
+    choices = (Path(override),) if override else path_candidates(program)
+    for ctl_path in choices:
+        if not ctl_path.is_absolute() or not ctl_path.is_file() or not os.access(ctl_path, os.X_OK):
+            continue
         try:
             os.execv(ctl_path, [ctl_path, *args])
         except OSError:

@@ -167,3 +167,17 @@ def test_unsafe_permissions_skip_probe(environment, tmp_path, location):
     (folder if location == "folder" else path).chmod(0o777)
     invoke(environment, "--version")
     assert not marker.exists()
+
+
+def test_relative_ctl_is_rejected(environment, tmp_path, monkeypatch):
+    executable(tmp_path / "paradime-ctl")
+    monkeypatch.chdir(tmp_path)
+    result = invoke(dict(environment, PARADIME_CTL="./paradime-ctl"), "agent", "list")
+    assert result.returncode != 23 and "PARADIME_CTL" in result.stderr
+
+
+def test_local_ctl_is_ignored(environment, tmp_path, monkeypatch):
+    executable(tmp_path / "paradime-ctl")
+    monkeypatch.chdir(tmp_path)
+    result = invoke(dict(environment, PATH=":.:"), "agent", "list")
+    assert result.returncode == 1 and "ships with" in result.stderr

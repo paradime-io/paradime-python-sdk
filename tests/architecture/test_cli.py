@@ -40,6 +40,7 @@ def test_planted(rule):
         "R12": 2,
         "R13": 6,
         "R8": 7,
+        "R7": 2,
         "R10": 2,
         "R16": 2,
     }.get(rule, 1)
@@ -263,6 +264,9 @@ def module(root):
 
 def agent(root):
     errors = []
+    for path, owner, name, node, guards in calls(root):
+        if owner == "dispatch" and name == "shutil.which":
+            errors.append(path)
     for path, cmd in commands(root).items():
         if path.split(" ")[0] != "agent":
             continue
