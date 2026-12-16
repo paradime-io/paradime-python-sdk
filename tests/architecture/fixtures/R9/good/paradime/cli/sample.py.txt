@@ -1,0 +1,2 @@
+if "NO_COLOR" not in os.environ:
+    click.echo(value,color=True)

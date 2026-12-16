@@ -1,0 +1,500 @@
+import ast
+import inspect
+import io
+import json
+import os
+import re
+import runpy
+import subprocess
+import sys
+import tokenize
+import tomllib
+from collections import Counter, defaultdict
+from functools import cache
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+NAMES = "script dependencies grammar aliases handover module agent output colour permissions reader environment prompts comments rules ledger baseline".split()
+CHECKS = {f"R{i}": name for i, name in enumerate(NAMES, 1)}
+
+
+@pytest.mark.parametrize("rule", CHECKS)
+def test_real(rule):
+    errors = globals()[CHECKS[rule]](ROOT)
+    allowed = json.loads((HERE / "baseline.json").read_text()).get(rule, [])
+    assert sorted(errors) == sorted(allowed)
+
+
+@pytest.mark.parametrize("rule", CHECKS)
+def test_planted(rule):
+    check = globals()[CHECKS[rule]]
+    fixtures = HERE / "fixtures" / rule
+    assert not check(fixtures / "good")
+    violations = check(fixtures / "bad")
+    assert len(violations) == {"R5": 3, "R8": 3, "R10": 2, "R16": 2}.get(rule, 1)
+
+
+def project(root):
+    return tomllib.loads((root / "pyproject.toml").read_text())["project"]
+
+
+def script(root):
+    target = project(root).get("scripts", {}).get("paradime", "")
+    return [] if re.fullmatch(r"paradime(?:\.\w+)+:\w+", target) else ["missing SDK script"]
+
+
+def dependencies(root):
+    errors = [dep for dep in project(root)["dependencies"] if "paradime" in dep.lower()]
+    for path, owner, name, node, guards in calls(root):
+        text = ast.unparse(node).lower()
+        if (
+            "install" in text
+            and "paradime" in text
+            and name.split(".")[-1]
+            in ("run", "call", "Popen", "check_call", "check_output", "system", "install")
+        ):
+            errors.append(f"{path} {text}")
+    return errors
+
+
+@cache
+def commands(root):
+    if root == ROOT:
+        from paradime.cli.cli import cli
+    else:
+        cli = runpy.run_path(str(root / "cli.py.txt"))["cli"]
+    found = {}
+
+    def walk(command, path):
+        children = getattr(command, "commands", {})
+        if not children or getattr(command, "invoke_without_command", False):
+            found[path] = command
+        for name, child in children.items():
+            walk(child, f"{path} {name}".strip())
+
+    walk(cli, "")
+    return found
+
+
+def grammar(root):
+    errors = []
+    for path, cmd in commands(root).items():
+        if path in ("", "version", "agent") or (path == "__paradime-metadata" and cmd.hidden):
+            continue
+        if (
+            not re.fullmatch(r"[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)+", path)
+            or path.startswith("run ")
+            or path in ("bolt artifact", "admin usage", "admin setup-status")
+        ):
+            errors.append(path)
+    return errors
+
+
+def options(cmd):
+    return sorted(flag for p in cmd.params for flag in p.opts + p.secondary_opts)
+
+
+def aliases(root):
+    table = json.loads((root / "tests/architecture/aliases.json").read_text())
+    tree = commands(root)
+    errors = []
+    for path, flags in table.items():
+        if path not in tree or not callable(tree[path].callback):
+            errors.append(path)
+        else:
+            for param in tree[path].params:
+                if param.required and not set(param.opts).intersection(flags):
+                    errors.append(f"{path} requires {param.name}")
+            errors.extend(f"{path} {flag}" for flag in set(flags) - set(options(tree[path])))
+    return errors
+
+
+@cache
+def nodes(root):
+    found = []
+    for file in sorted((root / "paradime").rglob("*.py" if root == ROOT else "*.py.txt")):
+        path = str(file.relative_to(root)).removesuffix(".txt")
+        tree = ast.parse(file.read_text())
+
+        def visit(node, owner="", guards=()):
+            if isinstance(node, ast.FunctionDef):
+                owner = node.name
+            if isinstance(node, (ast.Call, ast.Subscript)):
+                found.append((path, owner, node, guards))
+            if isinstance(node, ast.If):
+                for child in node.body:
+                    visit(child, owner, guards + (ast.unparse(node.test),))
+                for child in node.orelse:
+                    visit(child, owner, guards)
+                visit(node.test, owner, guards)
+            else:
+                for child in ast.iter_child_nodes(node):
+                    visit(child, owner, guards)
+
+        visit(tree)
+    return found
+
+
+def calls(root):
+    for path, owner, node, guards in nodes(root):
+        if isinstance(node, ast.Call):
+            yield path, owner, ast.unparse(node.func), node, guards
+
+
+def handover(root):
+    errors = []
+    for path, owner, name, node, guards in calls(root):
+        if not re.fullmatch(
+            r"(?:subprocess\.)?(?:run|call|check_call|check_output|Popen)|(?:os\.)?(?:system|exec\w+|spawn\w+)",
+            name,
+        ):
+            continue
+        text = ast.unparse(node)
+        if not node.args:
+            continue
+        argv = node.args[0]
+        executable = argv.elts[0] if isinstance(argv, (ast.List, ast.Tuple)) and argv.elts else argv
+        if ast.unparse(executable) == "'paradime-ctl'":
+            continue
+        if (
+            "paradime" not in text.lower()
+            and not path.startswith("paradime/cli/")
+            and "native" not in text
+        ):
+            continue
+        env = next((k.value for k in node.keywords if k.arg == "env"), None)
+        if name in ("os.execve", "os.execvpe") and len(node.args) == 3:
+            env = node.args[2]
+        marker = isinstance(env, ast.Dict) and any(
+            key and ast.unparse(key) == "'PARADIME_CLI_DEPTH'" and ast.unparse(value) == "'1'"
+            for key, value in zip(env.keys, env.values)
+        )
+        if not (
+            ast.unparse(executable) == "native_path"
+            and {"native_path.is_absolute()", "compatible_version(native_path)", "not depth"}
+            <= conditions(guards)
+            and marker
+        ):
+            errors.append(f"{path} {text}")
+    return errors
+
+
+def module(root):
+    path = root / "paradime/__main__.py"
+    if root != ROOT:
+        path = path.with_suffix(".py.txt")
+    if path.exists():
+        tree = ast.parse(path.read_text())
+        if "from paradime.cli.cli import cli" in ast.unparse(tree) and any(
+            isinstance(n, ast.Call) and ast.unparse(n.func) == "cli" for n in ast.walk(tree)
+        ):
+            if root == ROOT:
+                result = subprocess.run(
+                    [sys.executable, "-m", "paradime", "--help"],
+                    cwd=root,
+                    capture_output=True,
+                    timeout=5,
+                )
+                if result.returncode or b"bolt" not in result.stdout:
+                    return ["SDK module help failed"]
+            return []
+    return ["missing SDK module entry point"]
+
+
+def agent(root):
+    errors = []
+    for path, cmd in commands(root).items():
+        if path.split(" ")[0] != "agent":
+            continue
+        body = ast.parse(inspect.getsource(cmd.callback)).body[0].body
+        if (
+            path != "agent"
+            or len(body) != 1
+            or ast.unparse(body[0]) != "return dispatch('paradime-ctl', args)"
+        ):
+            errors.append(path)
+    return errors
+
+
+def conditions(guards):
+    return {
+        ast.unparse(n) for guard in guards for n in conjuncts(ast.parse(guard, mode="eval").body)
+    }
+
+
+def terminal(guards, *streams):
+    return all(f"sys.{s}.isatty()" in conditions(guards) for s in streams)
+
+
+def conjuncts(node):
+    if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And):
+        for value in node.values:
+            yield from conjuncts(value)
+    else:
+        yield node
+
+
+def output(root):
+    errors = []
+    for path, owner, name, node, guards in calls(root):
+        if not path.startswith(("paradime/cli/", "paradime/version_check")):
+            continue
+        text = ast.unparse(node)
+        noise = r"banner|welcome|upgrade_notice|update_notice|new version|update available|check_for_new_version"
+        printing = name.split(".")[-1] in ("print", "echo", "secho", "write")
+        stderr = (
+            "file=sys.stderr" in text
+            or "err=True" in text
+            or name.startswith(("err_console.", "sys.stderr."))
+        )
+        if printing and not stderr and owner in ("info", "warning", "success", "debug", "error"):
+            errors.append(f"{path} {owner} {text}")
+        if re.search(noise, text + " " + owner if printing else name, re.I):
+            if not terminal(guards, "stdout", "stderr") or (printing and not stderr):
+                errors.append(f"{path} {owner} {text}")
+    return errors
+
+
+def colour(root):
+    return [
+        f"{path} {owner} {ast.unparse(node)}"
+        for path, owner, name, node, guards in calls(root)
+        if re.search(r"color=True|force_terminal=True|no_color=False|\\x1b\[", ast.unparse(node))
+        and not conditions(guards).intersection(
+            {
+                "'NO_COLOR' not in os.environ",
+                "not os.getenv('NO_COLOR')",
+                "not os.environ.get('NO_COLOR')",
+            }
+        )
+    ]
+
+
+CLIENT = "paradime/client/paradime_cli_client.py"
+KEYS = "API_ENDPOINT API_KEY API_SECRET WORKSPACE_UID".split()
+
+
+def permissions(root):
+    errors = []
+    for path, owner, name, node, guards in calls(root):
+        text = ast.unparse(node)
+        if "credential" not in text.lower() and owner != "login":
+            continue
+        if name.split(".")[-1] in ("write_text", "write_bytes", "touch", "open"):
+            if (
+                name == "os.open"
+                and "os.O_CREAT" in text
+                and "os.O_EXCL" in text
+                and (len(node.args) > 2 and ast.unparse(node.args[2]) == "384")
+            ):
+                continue
+            if name.endswith("open") and not re.search(r"O_CREAT|O_WRONLY|O_RDWR|'[wax]", text):
+                continue
+            errors.append(f"{path} {text}")
+    return errors
+
+
+def env_reads(root):
+    for path, owner, node, guards in nodes(root):
+        if isinstance(node, ast.Subscript) and ast.unparse(node.value).endswith("environ"):
+            key = node.slice
+        elif (
+            isinstance(node, ast.Call)
+            and ast.unparse(node.func).endswith(("getenv", "environ.get", "environ.pop"))
+            and node.args
+        ):
+            key = node.args[0]
+        else:
+            continue
+        if isinstance(key, ast.Constant) and isinstance(key.value, str):
+            yield path, key.value
+
+
+def reader(root):
+    errors = [
+        f"{path} {key}"
+        for path, key in env_reads(root)
+        if path != CLIENT and key.removeprefix("PARADIME_") in KEYS
+    ]
+    for path, owner, name, node, guards in calls(root):
+        if path != CLIENT and (
+            name in ("load_dotenv", "dotenv_values")
+            or (
+                "credential" in ast.unparse(node).lower()
+                and name.split(".")[-1]
+                in ("read_text", "read_bytes", "open", "load_dotenv", "dotenv_values")
+                and "O_CREAT" not in ast.unparse(node)
+            )
+        ):
+            errors.append(f"{path} {ast.unparse(node)}")
+    return errors
+
+
+def environment(root):
+    pairs = {(f"PARADIME_{key}", key) for key in KEYS}
+    for path, owner, name, node, guards in calls(root):
+        if (
+            path == CLIENT
+            and name.endswith("env_var_from_aliases")
+            and isinstance(node.args[0], ast.List)
+        ):
+            pairs.discard(tuple(ast.literal_eval(node.args[0])))
+    errors = [key for key, alias in pairs]
+    for path, key in env_reads(root):
+        if path.startswith("paradime/cli/") or path in (
+            CLIENT,
+            "paradime/version_check.py",
+            "paradime/__main__.py",
+        ):
+            if not key.startswith("PARADIME_") and key not in (
+                "NO_COLOR",
+                "CI",
+                "DO_NOT_TRACK",
+                "FORCE_COLOR",
+                "CLICOLOR_FORCE",
+            ):
+                errors.append(f"{path} {key}")
+    return errors
+
+
+def prompts(root):
+    errors = []
+    for path, owner, name, node, guards in calls(root):
+        if not path.startswith("paradime/cli/"):
+            continue
+        if name.split(".")[-1] in (
+            "prompt",
+            "confirm",
+            "confirmation_option",
+            "input",
+            "getpass",
+            "ask",
+            "pause",
+        ) or any(k.arg == "prompt" and ast.unparse(k.value) != "False" for k in node.keywords):
+            if not terminal(guards, "stdin", "stderr"):
+                errors.append(f"{path} {owner} {ast.unparse(node)}")
+    return errors
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True)
+
+
+def comments(root):
+    if root == ROOT:
+        files = git(
+            "diff", "--name-only", "--diff-filter=ACMR", "origin/main", "--", "*.py"
+        ).splitlines()
+        files += git("ls-files", "--others", "--exclude-standard", "--", "*.py").splitlines()
+    else:
+        files = ["sample.py.txt"]
+    errors = []
+    for file in files:
+        old = ""
+        if root == ROOT and git("ls-tree", "origin/main", "--", file):
+            old = git("show", f"origin/main:{file}")
+
+        def tokens(source):
+            return Counter(
+                t.string
+                for t in tokenize.generate_tokens(io.StringIO(source).readline)
+                if t.type == tokenize.COMMENT
+            )
+
+        errors.extend(f"{file} {item}" for item in tokens((root / file).read_text()) - tokens(old))
+    return errors
+
+
+def rows(path):
+    return [
+        [item.strip() for item in line.strip("|").split("|")]
+        for line in path.read_text().splitlines()
+        if line.startswith("|")
+    ][2:]
+
+
+def rules(root):
+    errors = []
+    seen = set()
+    for rule, what, why, mode, check in rows(root / "docs/cli-rules.md"):
+        if not what or not why or rule in seen or not re.fullmatch("R[0-9]+", rule):
+            errors.append(rule)
+        seen.add(rule)
+        if mode == "Manual" and check and rule not in CHECKS:
+            continue
+        if (
+            mode != "Checked"
+            or rule not in CHECKS
+            or check != f"tests/architecture/test_cli.py::{CHECKS[rule]}"
+        ):
+            errors.append(rule)
+    errors.extend(set(CHECKS) - seen)
+    for file in (root / "tests/architecture").rglob("test*.py"):
+        for node in ast.walk(ast.parse(file.read_text())):
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+                if not any(
+                    ast.unparse(d) == "pytest.mark.parametrize('rule', CHECKS)"
+                    for d in node.decorator_list
+                ) and not any(r in CHECKS for r in re.findall(r"R\d+", node.name)):
+                    errors.append(node.name)
+    return errors
+
+
+def ledger(root):
+    dates = defaultdict(set)
+    manual = set()
+    errors = []
+    for date, pr, category, finding, rule, check, mode, why in rows(
+        root / "docs/cli-review-ledger.md"
+    ):
+        dates[category].add(date)
+        if mode == "Manual":
+            manual.add(category)
+            if not why:
+                errors.append(category)
+        elif mode != "Automatic" or not check:
+            errors.append(category)
+        if not all((pr, category, finding, rule)) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+            errors.append(category)
+    return errors + [c for c in manual if len(dates[c]) > 1]
+
+
+def baseline(root):
+    errors = []
+    for filename in ("baseline.json", "aliases.json"):
+        file = Path("tests/architecture") / filename
+        current = json.loads((root / file).read_text())
+        if root == ROOT:
+            base = (
+                os.getenv("CLI_BASE_SHA")
+                or git(
+                    "merge-base",
+                    "HEAD",
+                    (
+                        "origin/feature-paradime-command"
+                        if git("branch", "-r", "--list", "origin/feature-paradime-command").strip()
+                        else "origin/main"
+                    ),
+                ).strip()
+            )
+            if not git("ls-tree", base, "--", str(file)):
+                base = (
+                    git("log", "--diff-filter=A", "--format=%H", "HEAD", "--", str(file))
+                    .strip()
+                    .splitlines()
+                )
+                if not base:
+                    continue
+                base = base[-1]
+            previous = json.loads(git("show", f"{base}:{file}"))
+        else:
+            previous = json.loads((root / file.with_suffix(".old")).read_text())
+        if filename == "aliases.json":
+            current, previous = previous, current
+        for rule, items in current.items():
+            if Counter(items) - Counter(previous.get(rule, [])) or rule not in previous:
+                errors.append(rule)
+    return errors

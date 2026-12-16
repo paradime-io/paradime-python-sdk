@@ -1,0 +1,5 @@
+import click
+cli = click.Group()
+bolt = click.Group()
+cli.add_command(bolt,"bolt")
+bolt.add_command(click.Command("run",callback=lambda: None))

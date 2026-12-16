@@ -1,0 +1,2 @@
+if sys.stdin.isatty() and sys.stderr.isatty():
+    click.prompt("Key")

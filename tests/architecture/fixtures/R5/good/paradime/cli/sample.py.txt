@@ -1,0 +1,2 @@
+if native_path.is_absolute() and compatible_version(native_path) and not depth:
+    subprocess.run([native_path, *args],env={**os.environ,"PARADIME_CLI_DEPTH":"1"})

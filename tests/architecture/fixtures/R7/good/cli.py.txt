@@ -1,0 +1,5 @@
+import click
+cli = click.Group()
+@cli.command()
+def agent(args):
+    return dispatch("paradime-ctl", args)

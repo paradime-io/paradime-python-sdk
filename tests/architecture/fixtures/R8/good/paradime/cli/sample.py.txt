@@ -1,0 +1,2 @@
+if sys.stdout.isatty() and sys.stderr.isatty():
+    print("Welcome", file=sys.stderr)

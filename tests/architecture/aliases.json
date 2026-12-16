@@ -1,0 +1,900 @@
+{
+  "admin agent-integrations disconnect": [
+    "--json",
+    "--workspace",
+    "--yes",
+    "name"
+  ],
+  "admin agent-integrations list": [
+    "--install-urls",
+    "--json",
+    "--workspace"
+  ],
+  "admin bolt schedules create": [
+    "--active",
+    "--command",
+    "--config",
+    "--description",
+    "--environment",
+    "--git-branch",
+    "--json",
+    "--name",
+    "--owner-email",
+    "--schedule",
+    "--sla-seconds",
+    "--slug",
+    "--suspended",
+    "--timezone",
+    "--trigger-on-merge",
+    "--trigger-on-webhook",
+    "--workspace"
+  ],
+  "admin bolt schedules delete": [
+    "--json",
+    "--workspace",
+    "--yes",
+    "slug"
+  ],
+  "admin bolt schedules list": [
+    "--json",
+    "--workspace"
+  ],
+  "admin bolt schedules update": [
+    "--active",
+    "--command",
+    "--config",
+    "--description",
+    "--environment",
+    "--git-branch",
+    "--json",
+    "--name",
+    "--owner-email",
+    "--schedule",
+    "--sla-seconds",
+    "--suspended",
+    "--timezone",
+    "--trigger-on-merge",
+    "--trigger-on-webhook",
+    "--workspace",
+    "slug"
+  ],
+  "admin connections create": [
+    "--config",
+    "--connection-id",
+    "--environment",
+    "--json",
+    "--name",
+    "--scope",
+    "--target",
+    "--threads",
+    "--workspace"
+  ],
+  "admin connections delete": [
+    "--connection-id",
+    "--environment",
+    "--json",
+    "--scope",
+    "--workspace",
+    "--yes"
+  ],
+  "admin connections list": [
+    "--environment",
+    "--json",
+    "--scope",
+    "--workspace"
+  ],
+  "admin connections set-default": [
+    "--environment",
+    "--json",
+    "--scope",
+    "--workspace",
+    "connection_id"
+  ],
+  "admin connections test": [
+    "--config",
+    "--connection-id",
+    "--environment",
+    "--json",
+    "--name",
+    "--scope",
+    "--target",
+    "--threads",
+    "--workspace"
+  ],
+  "admin connections update": [
+    "--config",
+    "--connection-id",
+    "--environment",
+    "--json",
+    "--name",
+    "--scope",
+    "--target",
+    "--threads",
+    "--workspace"
+  ],
+  "admin env-vars delete": [
+    "--environment",
+    "--json",
+    "--workspace",
+    "names"
+  ],
+  "admin env-vars list": [
+    "--environment",
+    "--json",
+    "--workspace"
+  ],
+  "admin env-vars rename": [
+    "--environment",
+    "--json",
+    "--workspace",
+    "name",
+    "new_name"
+  ],
+  "admin env-vars reveal": [
+    "--environment",
+    "--workspace",
+    "name"
+  ],
+  "admin env-vars set": [
+    "--environment",
+    "--file",
+    "--json",
+    "--replace",
+    "--workspace",
+    "--yes",
+    "name"
+  ],
+  "admin environments create": [
+    "--branch",
+    "--dbt-version",
+    "--json",
+    "--name",
+    "--slug",
+    "--type",
+    "--workspace"
+  ],
+  "admin environments delete": [
+    "--json",
+    "--workspace",
+    "--yes",
+    "slug"
+  ],
+  "admin environments list": [
+    "--json",
+    "--type",
+    "--workspace"
+  ],
+  "admin environments set-default": [
+    "--json",
+    "--workspace",
+    "slug"
+  ],
+  "admin environments set-defer": [
+    "--clear",
+    "--environment",
+    "--json",
+    "--schedule",
+    "--workspace",
+    "slug"
+  ],
+  "admin environments update": [
+    "--branch",
+    "--clear-branch",
+    "--clear-dbt-version",
+    "--dbt-version",
+    "--json",
+    "--name",
+    "--workspace",
+    "slug"
+  ],
+  "admin git check": [
+    "--json",
+    "--timeout",
+    "--wait",
+    "--workspace",
+    "uri"
+  ],
+  "admin git connect-deploy-key": [
+    "--dbt-project-dir",
+    "--force",
+    "--json",
+    "--no-validate",
+    "--provider",
+    "--timeout",
+    "--uri",
+    "--wait",
+    "--workspace"
+  ],
+  "admin git connect-github-app": [
+    "--installation-id",
+    "--json",
+    "--repository-id",
+    "--workspace"
+  ],
+  "admin git connect-gitlab-app": [
+    "--base-url",
+    "--json",
+    "--project-id",
+    "--workspace"
+  ],
+  "admin git rotate-key": [
+    "--force",
+    "--json",
+    "--workspace"
+  ],
+  "admin git show": [
+    "--json",
+    "--workspace"
+  ],
+  "admin integrations disconnect": [
+    "--json",
+    "--workspace",
+    "--yes",
+    "name"
+  ],
+  "admin integrations list": [
+    "--json",
+    "--workspace"
+  ],
+  "admin integrations set": [
+    "--config",
+    "--json",
+    "--workspace"
+  ],
+  "admin integrations test": [
+    "--config",
+    "--json",
+    "--workspace"
+  ],
+  "admin jobs deployed-schedules": [
+    "--json",
+    "--workspace",
+    "job_id"
+  ],
+  "admin jobs get": [
+    "--json",
+    "--workspace",
+    "job_id"
+  ],
+  "admin jobs wait": [
+    "--json",
+    "--timeout",
+    "--workspace",
+    "job_id"
+  ],
+  "admin setup-status": [
+    "--json",
+    "--workspace"
+  ],
+  "admin usage": [
+    "--from",
+    "--json",
+    "--per-workspace",
+    "--to",
+    "--workspace"
+  ],
+  "admin users create": [
+    "--account-type",
+    "--json",
+    "--workspace",
+    "email"
+  ],
+  "admin users deactivate": [
+    "--json",
+    "--workspace",
+    "--yes",
+    "uid"
+  ],
+  "admin users update": [
+    "--account-type",
+    "--json",
+    "--workspace",
+    "uid"
+  ],
+  "admin workspaces create": [
+    "--dbt-version",
+    "--json",
+    "name"
+  ],
+  "admin workspaces delete": [
+    "--json",
+    "--yes",
+    "uid"
+  ],
+  "admin workspaces get": [
+    "--json",
+    "uid"
+  ],
+  "admin workspaces list": [
+    "--json"
+  ],
+  "admin workspaces update": [
+    "--clear-default-branch",
+    "--clear-schedule-deployment-branch",
+    "--dbt-version",
+    "--default-branch",
+    "--json",
+    "--name",
+    "--no-partial-parsing",
+    "--partial-parsing",
+    "--schedule-deployment-branch",
+    "uid"
+  ],
+  "bolt artifact": [
+    "--artifact-path",
+    "--command-index",
+    "--output-path",
+    "--schedule-name",
+    "--slug"
+  ],
+  "bolt migrate": [
+    "--path"
+  ],
+  "bolt retry": [
+    "--all",
+    "--json",
+    "--wait",
+    "run_id"
+  ],
+  "bolt run": [
+    "--branch",
+    "--command",
+    "--continue-on-error",
+    "--json",
+    "--no-continue-on-error",
+    "--pr-number",
+    "--reason",
+    "--wait",
+    "slug"
+  ],
+  "bolt schedule retry": [
+    "--json",
+    "--wait",
+    "slug"
+  ],
+  "bolt schedule suspend": [
+    "slug"
+  ],
+  "bolt schedule unsuspend": [
+    "slug"
+  ],
+  "bolt verify": [
+    "--path"
+  ],
+  "catalog refresh": [
+    "--allow-integration-failures",
+    "--no-wait",
+    "--timeout"
+  ],
+  "dinoai": [
+    "--agent",
+    "--message",
+    "--model-family",
+    "--session",
+    "-a",
+    "-m",
+    "-s"
+  ],
+  "login": [],
+  "run adf-list-pipelines": [
+    "--client-id",
+    "--client-secret",
+    "--factory-name",
+    "--json",
+    "--resource-group",
+    "--subscription-id",
+    "--tenant-id"
+  ],
+  "run adf-pipelines": [
+    "--client-id",
+    "--client-secret",
+    "--factory-name",
+    "--json",
+    "--no-wait",
+    "--pipeline-names",
+    "--resource-group",
+    "--subscription-id",
+    "--tenant-id",
+    "--timeout",
+    "--wait"
+  ],
+  "run airbyte-list-connections": [
+    "--base-url",
+    "--client-id",
+    "--client-secret",
+    "--json",
+    "--use-server-auth",
+    "--workspace-id"
+  ],
+  "run airbyte-sync": [
+    "--base-url",
+    "--client-id",
+    "--client-secret",
+    "--connection-id",
+    "--connection-ids",
+    "--job-type",
+    "--json",
+    "--no-wait",
+    "--timeout",
+    "--use-server-auth",
+    "--wait",
+    "--workspace-id"
+  ],
+  "run airflow-list-dags": [
+    "--base-url",
+    "--bearer-token",
+    "--json",
+    "--only-active",
+    "--password",
+    "--use-gcp-auth",
+    "--username"
+  ],
+  "run airflow-trigger": [
+    "--base-url",
+    "--bearer-token",
+    "--dag-ids",
+    "--dag-run-conf",
+    "--json",
+    "--logical-date",
+    "--no-show-logs",
+    "--no-wait",
+    "--password",
+    "--poll-interval",
+    "--show-logs",
+    "--timeout",
+    "--use-gcp-auth",
+    "--username",
+    "--wait"
+  ],
+  "run aws-ecs-list": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--json"
+  ],
+  "run aws-ecs-trigger": [
+    "--assign-public-ip",
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--cluster",
+    "--json",
+    "--launch-type",
+    "--no-assign-public-ip",
+    "--no-wait",
+    "--security-groups",
+    "--subnets",
+    "--task-definitions",
+    "--timeout",
+    "--wait"
+  ],
+  "run aws-glue-list-jobs": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--json"
+  ],
+  "run aws-glue-list-workflows": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--json"
+  ],
+  "run aws-glue-trigger-jobs": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--job-names",
+    "--json",
+    "--no-wait",
+    "--timeout",
+    "--wait"
+  ],
+  "run aws-glue-trigger-workflows": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--json",
+    "--no-wait",
+    "--timeout",
+    "--wait",
+    "--workflow-names"
+  ],
+  "run aws-lambda-list": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--json"
+  ],
+  "run aws-lambda-trigger": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--function-names",
+    "--invocation-type",
+    "--json",
+    "--no-wait",
+    "--payload",
+    "--timeout",
+    "--wait"
+  ],
+  "run aws-sagemaker-list": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--json"
+  ],
+  "run aws-sagemaker-trigger": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--json",
+    "--no-wait",
+    "--pipeline-names",
+    "--timeout",
+    "--wait"
+  ],
+  "run aws-stepfunctions-list": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--json"
+  ],
+  "run aws-stepfunctions-trigger": [
+    "--aws-access-key-id",
+    "--aws-region",
+    "--aws-secret-access-key",
+    "--aws-session-token",
+    "--input-data",
+    "--json",
+    "--no-wait",
+    "--state-machine-arns",
+    "--timeout",
+    "--wait"
+  ],
+  "run census-list-syncs": [
+    "--api-token",
+    "--json"
+  ],
+  "run census-sync": [
+    "--api-token",
+    "--force-full-sync",
+    "--json",
+    "--no-wait",
+    "--sync-ids",
+    "--timeout",
+    "--wait"
+  ],
+  "run datahub-artifacts-push": [
+    "--datahub-server",
+    "--datahub-token",
+    "--domain",
+    "--glossary-auto-id",
+    "--glossary-path",
+    "--json",
+    "--paradime-resources-directory",
+    "--remove-stale",
+    "--target-platform",
+    "--write-semantics"
+  ],
+  "run fivetran-list-connectors": [
+    "--api-key",
+    "--api-secret",
+    "--group-id",
+    "--json"
+  ],
+  "run fivetran-sync": [
+    "--api-key",
+    "--api-secret",
+    "--connector-id",
+    "--connector-ids",
+    "--force",
+    "--json",
+    "--no-wait",
+    "--timeout",
+    "--wait"
+  ],
+  "run gcp-bigquery-transfer-list": [
+    "--location",
+    "--project",
+    "--service-account-key-file"
+  ],
+  "run gcp-bigquery-transfer-trigger": [
+    "--location",
+    "--no-wait",
+    "--project",
+    "--scheduled-query-names",
+    "--service-account-key-file",
+    "--timeout",
+    "--wait"
+  ],
+  "run gcp-cloud-function-list": [
+    "--location",
+    "--project",
+    "--service-account-key-file"
+  ],
+  "run gcp-cloud-function-trigger": [
+    "--function-names",
+    "--location",
+    "--no-wait",
+    "--payload",
+    "--project",
+    "--service-account-key-file",
+    "--timeout",
+    "--wait"
+  ],
+  "run gcp-cloud-run-list": [
+    "--location",
+    "--project",
+    "--service-account-key-file"
+  ],
+  "run gcp-cloud-run-trigger": [
+    "--job-names",
+    "--location",
+    "--no-wait",
+    "--project",
+    "--service-account-key-file",
+    "--timeout",
+    "--wait"
+  ],
+  "run gcp-dataflow-trigger": [
+    "--job-name",
+    "--location",
+    "--no-wait",
+    "--parameters",
+    "--project",
+    "--service-account-key-file",
+    "--template-path",
+    "--template-type",
+    "--timeout",
+    "--wait"
+  ],
+  "run gcp-dataproc-list-clusters": [
+    "--location",
+    "--project",
+    "--service-account-key-file"
+  ],
+  "run gcp-dataproc-trigger": [
+    "--args",
+    "--cluster-name",
+    "--job-file",
+    "--job-type",
+    "--location",
+    "--main-class",
+    "--main-file",
+    "--no-wait",
+    "--project",
+    "--service-account-key-file",
+    "--timeout",
+    "--wait"
+  ],
+  "run gcp-datastream-list": [
+    "--location",
+    "--project",
+    "--service-account-key-file"
+  ],
+  "run gcp-datastream-trigger": [
+    "--action",
+    "--location",
+    "--no-wait",
+    "--project",
+    "--service-account-key-file",
+    "--stream-names",
+    "--timeout",
+    "--wait"
+  ],
+  "run github-actions-list": [
+    "--json",
+    "--repo",
+    "--token"
+  ],
+  "run github-actions-trigger": [
+    "--inputs",
+    "--json",
+    "--no-wait",
+    "--ref",
+    "--repo",
+    "--timeout",
+    "--token",
+    "--wait",
+    "--workflow-ids"
+  ],
+  "run hex-list-projects": [
+    "--api-token",
+    "--base-url",
+    "--include-archived",
+    "--include-trashed",
+    "--json",
+    "--limit"
+  ],
+  "run hex-trigger": [
+    "--api-token",
+    "--base-url",
+    "--input-param",
+    "--json",
+    "--no-update-published",
+    "--no-wait",
+    "--project-ids",
+    "--timeout",
+    "--update-published",
+    "--wait"
+  ],
+  "run hightouch-list-sync-sequences": [
+    "--api-token",
+    "--json"
+  ],
+  "run hightouch-list-syncs": [
+    "--api-token",
+    "--json"
+  ],
+  "run hightouch-sync": [
+    "--api-token",
+    "--full-resync",
+    "--json",
+    "--no-wait",
+    "--sync-ids",
+    "--timeout",
+    "--wait"
+  ],
+  "run hightouch-sync-sequence": [
+    "--api-token",
+    "--json",
+    "--no-wait",
+    "--sync-sequence-ids",
+    "--timeout",
+    "--wait"
+  ],
+  "run matillion-list-pipelines": [
+    "--base-url",
+    "--client-id",
+    "--client-secret",
+    "--environment",
+    "--json",
+    "--project-name"
+  ],
+  "run matillion-list-projects": [
+    "--base-url",
+    "--client-id",
+    "--client-secret",
+    "--json"
+  ],
+  "run matillion-pipeline": [
+    "--base-url",
+    "--client-id",
+    "--client-secret",
+    "--environment",
+    "--json",
+    "--no-wait",
+    "--pipeline-names",
+    "--project-names",
+    "--timeout",
+    "--wait"
+  ],
+  "run montecarlo-artifacts-import": [
+    "--connection-id",
+    "--json",
+    "--paradime-resources-directory",
+    "--paradime-schedule-name",
+    "--project-name"
+  ],
+  "run power-bi-list-datasets": [
+    "--client-id",
+    "--client-secret",
+    "--group-id",
+    "--json",
+    "--tenant-id"
+  ],
+  "run power-bi-refresh": [
+    "--client-id",
+    "--client-secret",
+    "--dataset-name",
+    "--dataset-names",
+    "--group-id",
+    "--json",
+    "--no-wait",
+    "--refresh-request-body-b64",
+    "--tenant-id",
+    "--timeout-minutes",
+    "--wait"
+  ],
+  "run sftp-get": [
+    "--allow-empty",
+    "--auth-type",
+    "--date",
+    "--file-pattern",
+    "--host",
+    "--host-key",
+    "--interval",
+    "--json",
+    "--legacy-server-compatibility",
+    "--local-dir",
+    "--max-attempts",
+    "--no-legacy-server-compatibility",
+    "--password",
+    "--port",
+    "--private-key",
+    "--private-key-passphrase",
+    "--remote-path",
+    "--user"
+  ],
+  "run sftp-list-files": [
+    "--auth-type",
+    "--date",
+    "--file-pattern",
+    "--host",
+    "--host-key",
+    "--json",
+    "--legacy-server-compatibility",
+    "--no-legacy-server-compatibility",
+    "--password",
+    "--port",
+    "--private-key",
+    "--private-key-passphrase",
+    "--remote-path",
+    "--user"
+  ],
+  "run sftp-put": [
+    "--auth-type",
+    "--host",
+    "--host-key",
+    "--json",
+    "--legacy-server-compatibility",
+    "--local-pattern",
+    "--no-legacy-server-compatibility",
+    "--no-overwrite",
+    "--overwrite",
+    "--password",
+    "--port",
+    "--private-key",
+    "--private-key-passphrase",
+    "--remote-path",
+    "--user"
+  ],
+  "run tableau-list-datasources": [
+    "--host",
+    "--json",
+    "--personal-access-token-name",
+    "--personal-access-token-secret",
+    "--site-name"
+  ],
+  "run tableau-list-workbooks": [
+    "--host",
+    "--json",
+    "--personal-access-token-name",
+    "--personal-access-token-secret",
+    "--site-name"
+  ],
+  "run tableau-refresh": [
+    "--datasource-name",
+    "--datasource-names",
+    "--datasource-paths",
+    "--host",
+    "--json",
+    "--no-wait",
+    "--personal-access-token-name",
+    "--personal-access-token-secret",
+    "--site-name",
+    "--timeout",
+    "--wait",
+    "--workbook-name",
+    "--workbook-names",
+    "--workbook-paths"
+  ],
+  "run zapier-trigger": [
+    "--json",
+    "--payload",
+    "--webhook-urls"
+  ],
+  "version": []
+}

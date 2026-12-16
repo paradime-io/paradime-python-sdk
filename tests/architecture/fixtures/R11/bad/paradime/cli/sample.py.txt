@@ -1,0 +1,1 @@
+os.getenv("PARADIME_API_SECRET")

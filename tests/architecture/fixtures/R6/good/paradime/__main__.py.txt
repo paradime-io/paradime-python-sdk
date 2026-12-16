@@ -1,0 +1,2 @@
+from paradime.cli.cli import cli
+cli()

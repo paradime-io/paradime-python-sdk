@@ -1,0 +1,4 @@
+print("Welcome")
+print("Update available", file=sys.stderr)
+if sys.stdout.isatty() and sys.stderr.isatty():
+    print("Welcome")
