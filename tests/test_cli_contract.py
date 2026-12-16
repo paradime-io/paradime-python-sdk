@@ -43,11 +43,32 @@ def test_version_help_and_no_banner():
 def test_all_integration_handlers():
     for name, old in run.commands.items():
         tool = old.callback.__module__.split(".")[-1].replace("_", "-")
-        action = name.removeprefix(tool + "-")
-        new = cli.commands["integration"].commands[tool].commands[action]
-        assert new is old
-        for args in [("integration", tool, action), ("run", name)]:
+        group = cli.commands["integration"].commands[tool]
+        matches = [(key,) for key, cmd in group.commands.items() if cmd is old]
+        matches.extend(
+            (key, verb)
+            for key, cmd in group.commands.items()
+            for verb, child in getattr(cmd, "commands", {}).items()
+            if child is old
+        )
+        assert len(matches) == 1
+        for args in [("integration", tool, *matches[0]), ("run", name)]:
             assert invoke(*args, "--help").exit_code == 0
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "adf pipeline trigger",
+        "matillion pipeline run",
+        "hightouch sync-sequence run",
+        "power-bi dataset list",
+        "aws-glue job trigger",
+    ],
+)
+def test_nested_actions(path):
+    result = invoke("integration", *path.split(), "--help")
+    assert result.exit_code == 0 and f"integration {path} " in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -263,5 +284,5 @@ def test_base_help():
 
 
 def test_bare_help():
-    result=invoke()
-    assert result.exit_code==0 and result.stdout==invoke("--help").stdout and not result.stderr
+    result = invoke()
+    assert result.exit_code == 0 and result.stdout == invoke("--help").stdout and not result.stderr

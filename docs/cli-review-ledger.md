@@ -14,3 +14,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | 171 | empty-input | Empty piped DinoAI input returned usage error | R13 | test_empty_dinoai_pipe and prompts | Automatic | |
 | 2026-12-15 | 171 | legacy-help | Groups dropped options from legacy help | R4 | test_base_help and hidden command fixtures | Automatic | |
 | 2026-12-15 | 171 | bare-help | Bare command printed nothing | R8 | test_bare_help and output | Automatic | |
+| 2026-12-15 | 171 | noun-ending | Integration routes ended in nouns | R3 | grammar and test_nested_actions | Automatic | |

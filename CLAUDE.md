@@ -6,7 +6,7 @@ This public package ships the Python client and the Click command used in Bolt s
 
 1. Keep the `paradime` console script in `paradime-io` forever. An upgrade can delete it if ownership moves.
 2. Never depend on or install the Rust `paradime` or `paradime-ctl`. Give install instructions if a requested program is absent.
-3. Use `paradime <noun> <verb>`. Nouns can nest. Keep `version` as the public exception.
+3. Use `paradime <noun> <verb>`. Nest nouns before the final verb, as in `integration matillion pipeline run`. Check VERBS in the architecture tests. Keep `version` as the public exception.
 4. Preserve old names, options, results and exit status. Keep `dinoai` working too.
 5. Hand over only to a compatible executable by absolute path. Never launch bare `paradime`.
 6. Keep the SDK usable alone. Provide `python -P -m paradime` before enabling handover.

@@ -126,17 +126,37 @@ run.add_command(sftp_put)
 run.add_command(sftp_list_files)
 
 
+def action_path(action: str) -> tuple[str, ...]:
+    aliases = {
+        "pipelines": ("pipeline", "trigger"),
+        "pipeline": ("pipeline", "run"),
+        "sync-sequence": ("sync-sequence", "run"),
+        "sync": ("sync", "run"),
+        "artifacts-import": ("artifact", "import"),
+        "artifacts-push": ("artifact", "push"),
+    }
+    verb, _, noun = action.partition("-")
+    if verb in ("list", "trigger") and noun:
+        return noun.removesuffix("s"), verb
+    return aliases.get(action, (action,))
+
+
 def integration_commands() -> click.Group:
     integration = click.Group("integration", help="Run integration actions.")
-    tools: dict[str, click.Group] = {}
     for name, command in run.commands.items():
         if command.callback is None:
             raise ValueError(name)
         tool = command.callback.__module__.rsplit(".", 1)[-1].replace("_", "-")
         if not name.startswith(tool + "-"):
             raise ValueError(name)
-        if tool not in tools:
-            tools[tool] = click.Group(tool)
-            integration.add_command(tools[tool])
-        tools[tool].add_command(command, name.removeprefix(tool + "-"))
+        *nouns, verb = action_path(name.removeprefix(tool + "-"))
+        group = integration
+        for noun in [tool, *nouns]:
+            child = group.commands.setdefault(noun, click.Group(noun))
+            if not isinstance(child, click.Group):
+                raise ValueError(name)
+            group = child
+        if verb in group.commands:
+            raise ValueError(name)
+        group.add_command(command, verb)
     return integration

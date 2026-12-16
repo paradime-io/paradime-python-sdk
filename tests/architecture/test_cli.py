@@ -35,7 +35,7 @@ def test_planted(rule):
     assert not check(fixtures / "good")
     violations = check(fixtures / "bad")
     assert len(violations) == {
-        "R3": 2,
+        "R3": 5,
         "R5": 6,
         "R12": 2,
         "R13": 4,
@@ -93,7 +93,13 @@ def commands(root):
     return found
 
 
+VERBS = set(
+    "check connect create deactivate delete disconnect download get import list login logout migrate push put refresh rename retry reveal run set show status suspend sync test trigger unsuspend update verify wait".split()
+)
+
+
 def grammar(root):
+    legacy = json.loads((HERE / "aliases.json").read_text())
     errors = []
     tree = commands(root)
     for path, cmd in tree.items():
@@ -101,12 +107,12 @@ def grammar(root):
             path == "__paradime-metadata" and cmd.hidden
         ):
             continue
-        if path.startswith("run ") and any(
-            other is cmd
-            and name.startswith("integration ")
-            and name.count(" ") == 2
-            and name.removeprefix("integration ").replace(" ", "-") == path.removeprefix("run ")
-            for name, other in tree.items()
+        if (
+            path.startswith("run ")
+            and path in legacy
+            and any(
+                other is cmd and name.startswith("integration ") for name, other in tree.items()
+            )
         ):
             continue
         verb = {
@@ -119,6 +125,7 @@ def grammar(root):
             continue
         if (
             not re.fullmatch(r"[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)+", path)
+            or (path not in legacy and path.split()[-1] not in VERBS)
             or path.startswith("run ")
             or path in ("bolt artifact", "admin usage", "admin setup-status")
         ):

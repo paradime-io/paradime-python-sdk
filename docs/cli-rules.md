@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- |
 | R1 | Keep the paradime script in paradime-io forever. | Moving it lets pip remove the command on upgrade. | Checked | tests/architecture/test_cli.py::script |
 | R2 | Keep other Paradime programs out of dependencies. Never install them at runtime. | Users choose their own installs. | Checked | tests/architecture/test_cli.py::dependencies |
-| R3 | End each new command with a verb after its noun path. Allow dinoai and require each old form to share its canonical command except login, which preserves legacy prompts. | Nested nouns keep ownership clear. | Checked | tests/architecture/test_cli.py::grammar |
+| R3 | End new commands with a verb from VERBS after nested nouns. Allow auth status. Allow dinoai and require each old form to share its canonical command except login, which preserves legacy prompts. | Nested nouns keep ownership clear. | Checked | tests/architecture/test_cli.py::grammar |
 | R4 | Keep every entry and option in tests/architecture/aliases.json callable, including hidden full commands with original help. | Bolt schedules use these exact spellings. | Checked | tests/architecture/test_cli.py::aliases |
 | R5 | Use an absolute native path, verify compatibility and reject repeated dispatch before passing a child depth marker. Check ownership and permissions on file and folder even on cache hits. Only a scrubbed, marked absolute metadata probe may precede version validation. Route ctl separately. | A bare paradime can start itself. | Checked | tests/architecture/test_cli.py::handover |
 | R6 | Run SDK Click directly from python -P -m paradime. | The return route must bypass handover. | Checked | tests/architecture/test_cli.py::module |
