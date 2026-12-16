@@ -60,6 +60,13 @@ def get_env_var_from_aliases(
     if value:
         return value
 
+    if "PARADIME_RUN_TOKEN" in os.environ:
+        raise ValueError(
+            f"{env_var_aliases[0]} environment variable is not set. "
+            "The saved login is not used in a run-token environment. "
+            "Check the credentials supplied to this run."
+        )
+
     raise ValueError(
         f"{env_var_aliases[0]} environment variable is not set! To fix this either: \n"
         f" 1. Export the environment variable (export {env_var_aliases[0]}=...) or, \n"

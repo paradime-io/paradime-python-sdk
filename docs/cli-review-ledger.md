@@ -44,3 +44,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #174 | login-status | Scoped status ignored saved credentials | R11 | test_scoped_login_status_and_overwrite_check | Automatic | |
 | 2026-12-15 | #174 | dotenv-values | Whitespace and on incorrectly disabled credential loading | R11 | test_normal_login_loading_preserves_environment and test_personal_credentials_stay_out_of_scoped_runs | Automatic | |
 | 2026-12-15 | #174 | review-mutations | Checks missed dotenv bypasses, incomplete trust checks and invalid PR references | R5, R11, R16 | handover_source_errors, dotenv_errors and ledger with planted regressions | Automatic | |
+| 2026-12-15 | #174 | run-credential-hint | Missing run credentials incorrectly suggested personal login | R11 | test_scoped_missing_secret_explains_run_credentials and test_unscoped_missing_secret_keeps_login_hint | Automatic | |

@@ -72,3 +72,24 @@ def test_normal_login_loading_preserves_environment(saved_credentials, monkeypat
     assert os.environ["API_ENDPOINT"] == "explicit"
     assert os.environ["API_SECRET"] == "personal"
     assert client.saved_login_exists()
+
+
+@pytest.mark.parametrize("token", ["", "scoped"])
+def test_scoped_missing_secret_explains_run_credentials(
+    saved_credentials, monkeypatch, caplog, token
+):
+    monkeypatch.setenv("PARADIME_RUN_TOKEN", token)
+    monkeypatch.setenv("PARADIME_API_ENDPOINT", "https://example.test")
+    result = CliRunner().invoke(cli, ["dinoai"], input="")
+    assert result.exit_code == 1
+    assert "PARADIME_API_SECRET" in caplog.text
+    assert "saved login is not used in a run-token environment" in caplog.text
+    assert "paradime login" not in caplog.text
+
+
+def test_unscoped_missing_secret_keeps_login_hint(saved_credentials, monkeypatch, caplog):
+    saved_credentials.unlink()
+    monkeypatch.setenv("PARADIME_API_ENDPOINT", "https://example.test")
+    result = CliRunner().invoke(cli, ["dinoai"], input="")
+    assert result.exit_code == 1
+    assert "paradime login" in caplog.text
