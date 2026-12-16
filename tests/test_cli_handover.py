@@ -181,3 +181,36 @@ def test_local_ctl_is_ignored(environment, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     result = invoke(dict(environment, PATH=":.:"), "agent", "list")
     assert result.returncode == 1 and "ships with" in result.stderr
+
+
+def test_windows_executable_paths(monkeypatch, tmp_path):
+    from paradime.cli import handover
+
+    monkeypatch.setattr(handover, "WINDOWS", True)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    current = tmp_path / "paradime.exe"
+    current.touch()
+    assert list(handover.path_candidates("paradime")) == [current]
+    assert handover.same_program(current, tmp_path / "paradime")
+    assert handover.same_program(current, tmp_path / "PARADIME.EXE")
+    assert not handover.same_program(current, tmp_path / "other/paradime.exe")
+
+
+@pytest.mark.parametrize("ctl", [True, False])
+def test_windows_launch_returns_child_status(monkeypatch, tmp_path, ctl):
+    from paradime.cli import handover
+
+    monkeypatch.setattr(handover, "WINDOWS", True)
+    path = tmp_path / ("paradime-ctl.exe" if ctl else "paradime.exe")
+    executable(path, status=42)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("PARADIME_NATIVE", str(path))
+    monkeypatch.delenv("PARADIME_CLI_DEPTH", raising=False)
+    monkeypatch.setattr(handover, "trusted", lambda path: True)
+    monkeypatch.setattr(handover, "compatible_version", lambda path: True)
+    with pytest.raises(SystemExit) as status:
+        if ctl:
+            handover.dispatch("paradime-ctl", ("session", "list"))
+        else:
+            handover.main()
+    assert status.value.code == 42

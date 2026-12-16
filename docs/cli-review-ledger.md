@@ -18,3 +18,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | 171 | hidden-token | Terminal token reads could echo secrets | R13 | test_hidden_terminal_token and prompts | Automatic | |
 | 2026-12-15 | 171 | company-workspace | Piped company workspace UID was ignored | R13 | test_company_workspace_line and prompts | Automatic | |
 | 2026-12-15 | 171 | ctl-path | Relative overrides or PATH directories could run a local ctl | R7 | agent and relative and local ctl tests | Automatic | |
+| 2026-12-15 | 171 | windows-launch | Windows dispatch used Unix exec semantics | R5 | handover and Windows path and spawn tests | Automatic | |

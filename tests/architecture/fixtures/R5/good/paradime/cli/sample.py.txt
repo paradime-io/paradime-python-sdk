@@ -5,4 +5,9 @@ def probe(native_path):
         subprocess.Popen([native_path,"__paradime-metadata"],env={"PARADIME_CLI_DEPTH":"1"})
 
 def dispatch(program,args):
-    os.execv(ctl_path,[ctl_path,*args])
+    launch(ctl_path,list(args),dict(os.environ))
+
+def launch(path,args,env):
+    if WINDOWS:
+        raise SystemExit(subprocess.run([path,*args],env=env).returncode)
+    os.execve(path,[str(path),*args],env)

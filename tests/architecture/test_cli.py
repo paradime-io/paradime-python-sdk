@@ -36,7 +36,7 @@ def test_planted(rule):
     violations = check(fixtures / "bad")
     assert len(violations) == {
         "R3": 5,
-        "R5": 6,
+        "R5": 7,
         "R12": 2,
         "R13": 6,
         "R8": 7,
@@ -189,7 +189,7 @@ def handover(root):
     errors = []
     for path, owner, name, node, guards in calls(root):
         if not re.fullmatch(
-            r"(?:subprocess\.)?(?:run|call|check_call|check_output|Popen)|(?:os\.)?(?:system|exec\w+|spawn\w+)",
+            r"launch|(?:subprocess\.)?(?:run|call|check_call|check_output|Popen)|(?:os\.)?(?:system|exec\w+|spawn\w+)",
             name,
         ):
             continue
@@ -206,18 +206,31 @@ def handover(root):
             and "native" not in text
         ):
             continue
+        if owner == "launch" and (
+            (
+                name == "subprocess.run"
+                and "WINDOWS" in conditions(guards)
+                and ast.unparse(argv) == "[path, *args]"
+            )
+            or (
+                name == "os.execve"
+                and ast.unparse(argv) == "path"
+                and "WINDOWS" not in conditions(guards)
+            )
+        ):
+            continue
         env = next((k.value for k in node.keywords if k.arg == "env"), None)
-        if name in ("os.execve", "os.execvpe") and len(node.args) == 3:
+        if name in ("launch", "os.execve", "os.execvpe") and len(node.args) == 3:
             env = node.args[2]
         marker = isinstance(env, ast.Dict) and any(
             key and ast.unparse(key) == "'PARADIME_CLI_DEPTH'" and ast.unparse(value) == "'1'"
             for key, value in zip(env.keys, env.values)
         )
         if (
-            name == "os.execv"
+            name == "launch"
             and owner == "dispatch"
             and ast.unparse(node.args[0]) == "ctl_path"
-            and ast.unparse(node.args[1]) == "[ctl_path, *args]"
+            and ast.unparse(node.args[1]) == "list(args)"
         ):
             continue
         if (
@@ -225,7 +238,10 @@ def handover(root):
             and name == "subprocess.Popen"
             and ast.unparse(argv) == "[native_path, '__paradime-metadata']"
             and marker
-            and len(env.keys) == 1
+            and (
+                len(env.keys) == 1
+                or (len(env.keys) == 2 and ast.unparse(env.values[1]) == "system_environment()")
+            )
             and "native_path.is_absolute()" in conditions(guards)
         ):
             continue
@@ -419,7 +435,7 @@ def environment(root):
             pairs.discard(tuple(ast.literal_eval(node.args[0])))
     errors = [key for key, alias in pairs]
     for path, key in env_reads(root):
-        if path == "paradime/cli/handover.py" and key == "PATH":
+        if path == "paradime/cli/handover.py" and key in ("PATH", "SYSTEMROOT"):
             continue
         if path.startswith("paradime/cli/") or path in (
             CLIENT,
