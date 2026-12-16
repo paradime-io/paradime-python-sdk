@@ -49,3 +49,13 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #175 | scoped-error-guard | A direct token read could bypass file-based scope in credential errors | R11 | direct_run_token_read and the get_env_var_from_aliases guard check | Automatic | |
 | 2026-12-15 | #175 | guard-returns | An earlier return could bypass a valid final guard | R11 | guard_return and test_R11_rejects_additional_returns | Automatic | |
 | 2026-12-15 | #175 | guard-fixture | The bad fixture no longer exercised the personal credential exclusion | R11 | test_planted asserts the exact exclusion message | Automatic | |
+| 2026-12-16 | #176 | json-default | A global --json consumed by the front door left SDK commands in human mode. | R20 | json_defaults and test_front_door_output | Automatic | |
+| 2026-12-16 | #176 | scoped-auth-exit | Missing SDK credentials returned 1 in scoped runs, hiding authentication failures. | R21 | credential_exits and test_missing_credentials_exit | Automatic | |
+| 2026-12-16 | #176 | routed-interrupt | Click reported Ctrl+C as an ordinary abort through the front door. | R22 | interrupt_exits, test_click_prompt_interrupt and test_dinoai_interrupt | Automatic | |
+| 2026-12-16 | #176 | explicit-json | Click 8.1 and 8.2 inverted explicit JSON flags with callable defaults. | R20 | json_defaults checks explicit flag values and verify-lowest exercises Click 8.1.7. | Automatic | |
+| 2026-12-16 | #176 | lowest-direct | Minimum dependencies broke workspace parsing and encrypted SFTP key loading. | Before pushing | verify-lowest runs the workspace and SFTP suites. | Automatic | |
+| 2026-12-16 | #176 | dinoai-rejoin | A routed interrupt suppressed the rejoin hint and ended interactive turns prematurely. | R22 | test_dinoai_sigint sends SIGINT during polling and at the prompt. | Automatic | |
+| 2026-12-16 | #176 | rejected-run-credentials | API rejection of run credentials lost the scoped error and status. | R21 | test_rejected_credentials covers both transports, both scope variables and ordinary failures. | Automatic | |
+| 2026-12-16 | #176 | contract-mutations | Checks missed Bolt wait interrupts, EOF changes and credential failures outside DinoAI. | R20, R21, R22 | json_defaults, credential_exits and interrupt_exits exercise the affected paths. | Automatic | |
+| 2026-12-16 | #176 | output-scope | The output rule left commands without a JSON flag ambiguous. | R20 | json_defaults limits the rule to commands declaring --json. | Automatic | |
+| 2026-12-16 | #176 | saved-status | The scope rule omitted the reason for auth status returning 4 without a saved login. | R21 | test_scoped_login_status_and_overwrite_check and test_missing_credentials_exit | Automatic | |

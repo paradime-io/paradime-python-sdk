@@ -8,6 +8,7 @@ import click
 from paradime.cli import console, prompts
 from paradime.cli.version import print_version
 from paradime.client.paradime_cli_client import (
+    credential_exit_code,
     get_credentials_path,
     save_credentials,
     saved_login_exists,
@@ -98,7 +99,9 @@ def write_login(path: Path, endpoint: str, fields: dict[str, str]) -> None:
 def status() -> None:
     """Report whether SDK credentials are saved locally."""
     if not saved_login_exists():
-        raise click.ClickException("No saved credentials. Run paradime auth login.")
+        error = click.ClickException("No saved credentials. Run paradime auth login.")
+        error.exit_code = credential_exit_code()
+        raise error
     click.echo("SDK credentials saved.")
 
 

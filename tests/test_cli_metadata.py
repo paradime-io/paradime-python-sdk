@@ -6,7 +6,7 @@ from pathlib import Path
 
 import click
 import pytest
-from click.testing import CliRunner
+from cli_runner import separate_streams
 from packaging.version import Version
 
 from paradime.cli import cli as entry
@@ -37,7 +37,7 @@ def test_hidden_metadata_follows_click_without_login_or_updates(monkeypatch, ter
     monkeypatch.setattr(entry, "load_credentials", forbidden)
     monkeypatch.setattr(entry, "check_for_new_version", forbidden)
     monkeypatch.setitem(entry.cli.commands, "reports", click.Group("reports"))
-    runner = CliRunner()
+    runner = separate_streams()
     assert COMMAND not in runner.invoke(entry.cli, ["--help"]).stdout
     result = runner.invoke(entry.cli, [COMMAND])
     assert result.exit_code == 0, result.output

@@ -6,7 +6,7 @@ from typing import List, Optional
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST, env_click_option
+from paradime.cli.utils import COMMA_LIST, env_click_option, json_flag
 from paradime.core.scripts.aws_stepfunctions import (
     list_stepfunctions_state_machines,
     trigger_stepfunctions_executions,
@@ -63,7 +63,7 @@ from paradime.core.scripts.aws_stepfunctions import (
     help="Maximum time to wait in minutes.\n\n [env: AWS_STEPFUNCTIONS_TRIGGER_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def aws_stepfunctions_trigger(
     aws_access_key_id: Optional[str],
     aws_secret_access_key: Optional[str],
@@ -162,7 +162,7 @@ def aws_stepfunctions_trigger(
     help="AWS region name (e.g., us-east-1, us-west-2). Defaults to default region from AWS config.",
     required=False,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def aws_stepfunctions_list(
     aws_access_key_id: Optional[str],
     aws_secret_access_key: Optional[str],

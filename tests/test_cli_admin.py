@@ -3,6 +3,7 @@ import sys
 from typing import Any, Dict, List, Optional
 
 import pytest
+from cli_runner import separate_streams
 from click.testing import CliRunner
 
 from paradime.apis.admin.connections.types import (
@@ -856,7 +857,7 @@ def test_bolt_schedules_delete_reports_the_deleted_slug(fake_bolt: FakeBolt, as_
     import json
 
     args = ["bolt", "schedules", "delete", "nightly", "--yes"]
-    result = _run(*args, *(["--json"] if as_json else []))
+    result = separate_streams().invoke(admin, args + (["--json"] if as_json else []))
 
     assert result.exit_code == 0, result.output
     if as_json:
@@ -1334,5 +1335,5 @@ def test_piped_delete(fake_bolt, answer, status):
 
 
 def test_admin_streams(fake_admin):
-    result = _run("env-vars", "set", "KEY", input="value\n")
+    result = separate_streams().invoke(admin, ["env-vars", "set", "KEY"], input="value\n")
     assert result.exit_code == 0 and "Changed KEY" in result.stdout and not result.stderr

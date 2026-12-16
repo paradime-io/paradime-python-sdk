@@ -284,14 +284,19 @@ class APIClient:
             sleep=time.sleep,
         )
 
+    def _post_gql(
+        self, query: str, variables: Dict[str, Any], headers: Dict[str, str]
+    ) -> requests.Response:
+        return requests.post(
+            url=self.api_endpoint,
+            json={"query": query, "variables": variables},
+            headers=headers,
+            timeout=self.timeout,
+        )
+
     def _call_gql_once(self, query: str, variables: Dict[str, Any]) -> Dict[str, Any]:
         response = send_redacted(
-            lambda: requests.post(
-                url=self.api_endpoint,
-                json={"query": query, "variables": variables},
-                headers=self._get_request_headers(),
-                timeout=self.timeout,
-            ),
+            lambda: self._post_gql(query, variables, self._get_request_headers()),
             lambda e: redacted_request_error(e, self.api_endpoint),
         )
         self._raise_for_errors(response)

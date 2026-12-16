@@ -6,14 +6,36 @@ import secrets
 import stat
 import sys
 from pathlib import Path
-from typing import Iterator, List, Optional
+from typing import Any, Iterator, List, Optional
 
+import requests
 from dotenv import dotenv_values, load_dotenv
 from dotenv.parser import Binding, parse_stream
 
 from paradime.client.paradime_client import Paradime
 
 logger = logging.getLogger(__name__)
+
+
+SCOPED_HINT = (
+    "The saved login is not used in a run-token environment. "
+    "Check the credentials supplied to this run."
+)
+
+
+class _CLIParadime(Paradime):
+    def _post_gql(
+        self, query: str, variables: dict[str, Any], headers: dict[str, str]
+    ) -> requests.Response:
+        response = super()._post_gql(query, variables, headers)
+        if response.status_code in (401, 403) and in_scoped_run():
+            logger.error(
+                "The API rejected the run credentials (HTTP %s). %s",
+                response.status_code,
+                SCOPED_HINT,
+            )
+            sys.exit(credential_exit_code())
+        return response
 
 
 def get_credentials_path() -> Path:
@@ -25,7 +47,7 @@ def get_cli_client_or_exit() -> Paradime:
         return get_cli_client()
     except ValueError as e:
         logger.error(e)
-        sys.exit(1)
+        sys.exit(credential_exit_code())
 
 
 def get_cli_client() -> Paradime:
@@ -38,7 +60,7 @@ def get_cli_client() -> Paradime:
     right auth mechanism is detected automatically.
     """
 
-    return Paradime(
+    return _CLIParadime(
         api_endpoint=get_env_var_from_aliases(["PARADIME_API_ENDPOINT", "API_ENDPOINT"]),
         api_key=get_optional_env_var_from_aliases(["PARADIME_API_KEY", "API_KEY"]),
         api_secret=get_env_var_from_aliases(["PARADIME_API_SECRET", "API_SECRET"]),
@@ -61,11 +83,7 @@ def get_env_var_from_aliases(
         return value
 
     if in_scoped_run():
-        raise ValueError(
-            f"{env_var_aliases[0]} environment variable is not set. "
-            "The saved login is not used in a run-token environment. "
-            "Check the credentials supplied to this run."
-        )
+        raise ValueError(f"{env_var_aliases[0]} environment variable is not set. " f"{SCOPED_HINT}")
 
     raise ValueError(
         f"{env_var_aliases[0]} environment variable is not set! To fix this either: \n"
@@ -96,6 +114,10 @@ def parse_env_input(content: str) -> Iterator[Binding]:
 
 def in_scoped_run() -> bool:
     return "PARADIME_RUN_TOKEN" in os.environ or "PARADIME_RUN_TOKEN_FILE" in os.environ
+
+
+def credential_exit_code() -> int:
+    return 4 if in_scoped_run() else 1
 
 
 def personal_credentials_enabled() -> bool:

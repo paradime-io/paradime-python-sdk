@@ -1,0 +1,39 @@
+import os
+import click
+
+class Group(click.Group):
+    def invoke(self, ctx):
+        try:
+            return super().invoke(ctx)
+        except KeyboardInterrupt:
+            if os.path.isabs(os.getenv("PARADIME_CLI", "")):
+                ctx.exit(130)
+            raise
+
+@click.group(cls=Group, invoke_without_command=True)
+def cli():
+    pass
+
+@cli.command()
+def version():
+    pass
+
+@cli.group()
+def bolt():
+    pass
+
+@bolt.command()
+@click.argument("slug")
+@click.option("--wait", is_flag=True)
+def run(slug, wait):
+    try:
+        raise KeyboardInterrupt
+    except KeyboardInterrupt:
+        raise
+
+@cli.command()
+def dinoai():
+    try:
+        raise EOFError
+    except EOFError:
+        return

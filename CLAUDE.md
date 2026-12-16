@@ -27,6 +27,7 @@ This public package ships the Python client and the Click command used in Bolt s
 | Return to Python | Use the SDK interpreter with `-P -m paradime` so job files cannot shadow dependencies. Leave PYTHONSAFEPATH unchanged for child processes. Call Click directly in `paradime/__main__.py`. Keep handover outside that path. |
 | Route agent | Forward the remaining arguments unchanged with `return dispatch("paradime-ctl", args)`. |
 | Resolve credentials | Use `paradime/client/paradime_cli_client.py`. Check the saved file for status and overwrite prompts regardless of environment. Treat either `PARADIME_RUN_TOKEN` or `PARADIME_RUN_TOKEN_FILE` as a scoped run by presence alone. Never open or validate the token file. Skip loading personal credentials into the environment for scoped runs or when `PYTHON_DOTENV_DISABLED` matches 1, true, t, yes or y ignoring case but preserving whitespace. Otherwise prefer environment over the legacy file. Keep the prefixed name first in each alias pair. Resolve symlinks before writing. Stage credentials in a fresh sibling file with exclusive `os.open` and mode `0o600`. Publish new files atomically. Update writable targets in place to preserve their inode and permissions, including when the directory denies creation. |
+| Handle front door calls | Use `json_flag` with explicit `flag_value=True` for every `--json` option. Only exact `PARADIME_OUTPUT=json` turns it on by default. Use `credential_exit_code()` for missing SDK credentials and API responses with HTTP 401 or 403 (4 in scoped runs, 1 otherwise). Let Ctrl+C reach the root Click group when `PARADIME_CLI` is an absolute path so routed commands exit 130. Keep direct SDK behavior and ordinary aborts unchanged. |
 | Print on new commands | Select JSON only by `--json` or `PARADIME_OUTPUT=json`. Stream one object per line. Send errors to stderr with code, message and hint in JSON mode. Preserve human defaults in CI. |
 | Prompt on new commands | Check both `sys.stdin.isatty()` and `sys.stderr.isatty()` before asking. Otherwise fail with the missing flag. |
 | Fix a baseline item | Remove only the resolved finding from [baseline.json](tests/architecture/baseline.json). Keep the old invocation in the alias table. |
@@ -54,9 +55,10 @@ uv sync --all-groups
 uv run pytest tests/architecture -q
 uv run make verify
 UV_PYTHON=3.13 uv run --isolated make verify
+make verify-lowest
 uv build
 ```
 
-Run `make verify` on the newest Python in the CI matrix too: linters read f-strings differently from 3.12 on.
+Run `make verify-lowest` on Python 3.11 to exercise minimum direct dependencies independently of the lockfile. Run `make verify` on the newest Python in the CI matrix too: linters read f-strings differently from 3.12 on.
 
 Use one line of five or six natural words per commit. No type prefix, body, trailers, co-author lines or tool attribution anywhere. Open PRs into the current feature branch, or main when none is open. Use PR titles matching `ENG-<n> <summary>`. Open PRs as drafts until their review turn. Marking ready starts the one review. Check every PR against these rules. Record and fix misses in the same PR following the ledger.

@@ -1,0 +1,7 @@
+import os
+import click
+
+@click.command()
+@click.option("--json", is_flag=True, flag_value=False, default=lambda: False)
+def cli(json):
+    pass

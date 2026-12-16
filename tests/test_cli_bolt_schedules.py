@@ -2,7 +2,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from click.testing import CliRunner
+from cli_runner import separate_streams
 
 from paradime.cli import bolt
 from paradime.cli.cli import cli
@@ -45,7 +45,7 @@ def test_schedule_commands(schedule_file, action, cron, status, message):
             f"schedules:\n  - name: nightly\n    schedule: '{cron}'\n"
             "    environment: production\n    commands: [dbt run]\n"
         )
-    result = CliRunner().invoke(cli, ["bolt", action, "--path", str(schedule_file)])
+    result = separate_streams().invoke(cli, ["bolt", action, "--path", str(schedule_file)])
     assert result.exit_code == status, result.output
     assert "Paradime CLI v" in result.stdout
     assert message in result.stdout, result.stdout
@@ -62,7 +62,7 @@ def test_schedule_commands(schedule_file, action, cron, status, message):
 )
 def test_schedule_imports_precede_version_output(schedule_file, monkeypatch, action, dependency):
     monkeypatch.setitem(sys.modules, f"paradime.core.bolt.{dependency}", None)
-    result = CliRunner().invoke(cli, ["bolt", action, "--path", str(schedule_file)])
+    result = separate_streams().invoke(cli, ["bolt", action, "--path", str(schedule_file)])
     assert isinstance(result.exception, ModuleNotFoundError)
     assert result.exit_code == 1
     assert result.output == ""

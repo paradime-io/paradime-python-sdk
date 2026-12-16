@@ -6,7 +6,7 @@ from typing import List
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST, env_click_option
+from paradime.cli.utils import COMMA_LIST, env_click_option, json_flag
 from paradime.core.scripts.census import list_census_syncs, trigger_census_syncs
 
 
@@ -41,7 +41,7 @@ from paradime.core.scripts.census import list_census_syncs, trigger_census_syncs
     help="Maximum time to wait in minutes.\n\n [env: CENSUS_SYNC_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def census_sync(
     api_token: str,
     sync_ids: List[str],
@@ -93,7 +93,7 @@ def census_sync(
     "CENSUS_API_TOKEN",
     help="Your Census API token. You can find this in your Census account settings.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def census_list_syncs(
     api_token: str,
     json_output: bool,

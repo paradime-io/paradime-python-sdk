@@ -6,7 +6,7 @@ from typing import List, Optional
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST
+from paradime.cli.utils import COMMA_LIST, json_flag
 from paradime.core.scripts.zapier import trigger_zapier_webhooks
 
 
@@ -23,7 +23,7 @@ from paradime.core.scripts.zapier import trigger_zapier_webhooks
     help="JSON payload to send to the webhooks (optional)",
     required=False,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def zapier_trigger(
     webhook_urls: List[str],
     payload: Optional[str],
