@@ -100,6 +100,10 @@ def dinoai(
             "--model-family applies when a new session starts; it cannot change the model "
             "of an existing session."
         )
+    if not sys.stdin.isatty() and not message:
+        message = sys.stdin.read().strip()
+    if not message and not (sys.stdin.isatty() and sys.stderr.isatty()) and not session:
+        return
     client = get_cli_client_or_exit()
     session_id: Optional[str] = session
     # Track rendered messages by ts to dedup across poll iterations and turns,
@@ -122,10 +126,6 @@ def dinoai(
             rendered.add(msg.ts)
             last_content = msg.content
 
-    # Piped stdin — read message from stdin if not provided
-    if not sys.stdin.isatty() and not message:
-        message = sys.stdin.read().strip()
-
     # Run-once mode: --message provided (or piped via stdin) → fire one turn and
     # exit, non-zero on failure so scripts and Bolt schedules can detect it
     if message:
@@ -147,7 +147,7 @@ def dinoai(
         return
 
     # No message and no TTY — nothing to do
-    if not sys.stdin.isatty():
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
         return
 
     # Interactive loop
@@ -157,7 +157,10 @@ def dinoai(
 
     while True:
         try:
-            user_input = prompt_session.prompt("> ")
+            if sys.stdin.isatty() and sys.stderr.isatty():
+                user_input = prompt_session.prompt("> ")
+            else:
+                return
         except (KeyboardInterrupt, EOFError):
             break
 

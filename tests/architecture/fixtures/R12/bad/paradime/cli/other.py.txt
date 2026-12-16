@@ -1,0 +1,2 @@
+os.getenv("PATH")
+os.getenv("PARADIME_ROUTER_DEPTH")

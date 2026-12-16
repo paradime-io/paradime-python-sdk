@@ -199,6 +199,7 @@ def _company_cli_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakePos
     return post
 
 
+@pytest.mark.usefixtures("terminal")
 def test_login_lets_a_company_token_skip_the_workspace(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

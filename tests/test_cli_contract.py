@@ -1,0 +1,314 @@
+import os
+import sys
+from importlib.metadata import version
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from paradime import version_check
+from paradime.cli.cli import cli
+from paradime.cli.run import run
+
+
+@pytest.fixture(autouse=True)
+def isolated(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for key in list(os.environ):
+        if key.startswith("PARADIME_") or key in (
+            "CI",
+            "API_KEY",
+            "API_SECRET",
+            "API_ENDPOINT",
+            "WORKSPACE_UID",
+        ):
+            monkeypatch.delenv(key)
+    monkeypatch.setattr(version_check, "_get_latest_version", lambda: "999.0")
+    monkeypatch.setattr(version_check, "_already_checked_this_process", False)
+
+
+def invoke(*args, **kwargs):
+    return CliRunner().invoke(cli, args, **kwargs)
+
+
+def test_version_help_and_no_banner():
+    result = invoke("--version")
+    assert result.exit_code == 0 and version("paradime-io") in result.stdout
+    assert invoke("version").stderr == ""
+    help_text = invoke("--help").stdout
+    assert all(f"  {name} " in help_text for name in ("login", "version", "integration", "auth"))
+    assert "  run " not in help_text
+
+
+def test_all_integration_handlers():
+    for name, old in run.commands.items():
+        tool = old.callback.__module__.split(".")[-1].replace("_", "-")
+        group = cli.commands["integration"].commands[tool]
+        matches = [(key,) for key, cmd in group.commands.items() if cmd is old]
+        matches.extend(
+            (key, verb)
+            for key, cmd in group.commands.items()
+            for verb, child in getattr(cmd, "commands", {}).items()
+            if child is old
+        )
+        assert len(matches) == 1
+        for args in [("integration", tool, *matches[0]), ("run", name)]:
+            assert invoke(*args, "--help").exit_code == 0
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "adf pipeline trigger",
+        "matillion pipeline run",
+        "hightouch sync-sequence run",
+        "power-bi dataset list",
+        "aws-glue job trigger",
+    ],
+)
+def test_nested_actions(path):
+    result = invoke("integration", *path.split(), "--help")
+    assert result.exit_code == 0 and f"integration {path} " in result.stdout
+
+
+@pytest.mark.parametrize(
+    "group,name,verb",
+    [
+        ("admin", "usage", "show"),
+        ("admin", "setup-status", "show"),
+        ("bolt", "artifact", "download"),
+    ],
+)
+def test_bare_and_explicit_verbs(group, name, verb, monkeypatch):
+    cmd = cli.commands[group].commands[name].commands[verb]
+    calls = []
+    legacy = cli.commands[group].commands[name].legacy_command
+    assert legacy.callback is cmd.callback and legacy.hidden
+    for target in (cmd, legacy):
+        monkeypatch.setattr(target, "callback", lambda **kwargs: calls.append(kwargs))
+    options = {
+        "usage": ["--from", "2026-01-01", "--to", "2026-02-01"],
+        "artifact": ["--slug", "download"],
+        "setup-status": ["--workspace", "show"],
+    }[name]
+    for words in ([], [verb]):
+        result = invoke(group, name, *words, *options)
+        assert result.exit_code == 0, result.output
+    assert len(calls) == 2 and calls[0] == calls[1]
+
+
+@pytest.mark.parametrize("words", [("auth", "login")])
+def test_private_credentials_and_logout(tmp_path, words):
+    file = tmp_path / ".paradime/credentials"
+    mask = os.umask(0)
+    try:
+        for existing in (False, True):
+            if existing:
+                file.chmod(0o644)
+            result = invoke(
+                *words,
+                "--with-token",
+                "--endpoint",
+                "https://example.test",
+                "--yes",
+                input="prdm_wsp_secret\n",
+            )
+            assert result.exit_code == 0, result.output
+            assert file.stat().st_mode & 0o777 == 0o600
+            assert "API_SECRET=prdm_wsp_secret" in file.read_text()
+            assert "prdm_wsp_secret" not in result.output
+    finally:
+        os.umask(mask)
+    status = invoke("auth", "status")
+    assert status.exit_code == 0 and "prdm_wsp_secret" not in status.output
+    assert invoke("auth", "logout", "--yes").exit_code == 0 and not file.exists()
+    assert invoke("auth", "status").exit_code != 0
+
+
+@pytest.mark.parametrize(
+    "args,flag",
+    [
+        (["auth", "login"], "--with-token"),
+        (["auth", "login", "--with-token"], "--endpoint"),
+    ],
+)
+def test_noninteractive_errors(args, flag):
+    result = invoke(*args, input="prdm_wsp_fake\n" if "--with-token" in args else "")
+    assert result.exit_code == 2 and flag in result.stderr, result.output
+    assert "Aborted" not in result.output
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["CI", "PARADIME_NO_UPDATE_CHECK", "PARADIME_DISABLE_VERSION_CHECK", "PARADIME_OUTPUT", None],
+)
+def test_update_gate(monkeypatch, key):
+    monkeypatch.setenv("NO_COLOR", "1")
+    if key:
+        monkeypatch.setenv(key, "json" if key == "PARADIME_OUTPUT" else "1")
+    with CliRunner().isolation() as streams:
+        monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+        monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+        version_check.check_for_new_version()
+        sys.stderr.flush()
+        assert not streams[0].getvalue()
+        error = streams[1].getvalue()
+        assert (b"999.0" in error) == (key is None)
+        assert b"\x1b" not in error
+
+
+def test_update_silent_off_terminal(capsys):
+    version_check.check_for_new_version()
+    assert capsys.readouterr().err == ""
+
+
+def test_json_blocks_terminal_notices_even_from_client(terminal, monkeypatch):
+    handler = cli.commands["admin"].commands["setup-status"].commands["show"]
+    monkeypatch.setattr(handler, "callback", lambda **kwargs: version_check.check_for_new_version())
+    result = invoke("admin", "setup-status", "show", "--json")
+    assert result.exit_code == 0 and not result.output
+    assert not version_check._already_checked_this_process
+
+
+def test_only_one_terminal_never_prompts(monkeypatch):
+    import click.testing
+
+    monkeypatch.setattr(
+        click.testing._NamedTextIOWrapper, "isatty", lambda stream: stream.name == "<stdin>"
+    )
+    (Path(os.environ["HOME"]) / ".paradime").mkdir()
+    (Path(os.environ["HOME"]) / ".paradime/credentials").touch()
+    result = invoke("auth", "logout", input="y\n")
+    assert result.exit_code == 2 and "--yes" in result.stderr
+
+
+def test_failed_replacement_keeps_original_and_cleans_temporary(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    file = tmp_path / ".paradime/credentials"
+    file.parent.mkdir()
+    file.write_text("old")
+
+    def refuse(self, target):
+        assert self.stat().st_mode & 0o777 == 0o600
+        raise PermissionError("blocked")
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    result = invoke(
+        "auth", "login", "--with-token", "--yes", "--endpoint", "example", input="prdm_wsp_test\n"
+    )
+    assert result.exit_code == 1 and file.read_text() == "old"
+    assert list(file.parent.iterdir()) == [file]
+
+
+def test_legacy_pair_and_overwrite_confirmation(tmp_path):
+    args = ["auth", "login", "--with-token", "--endpoint", "example"]
+    result = invoke(*args, input="secret\nkey\n")
+    assert result.exit_code == 0
+    file = tmp_path / ".paradime/credentials"
+    expected = "API_ENDPOINT=example\nAPI_KEY=key\nAPI_SECRET=secret\n"
+    assert file.read_text() == expected
+    for command in (args, ["auth", "logout"]):
+        result = invoke(*command, input="yes\n")
+        assert result.exit_code == 2 and "--yes" in result.stderr
+        assert file.read_text() == expected
+
+
+def test_piped_login(tmp_path):
+    file = tmp_path / ".paradime/credentials"
+    result = invoke("login", input="secret\nkey\nendpoint\n")
+    assert result.exit_code == 0 and "Enter API Key" in result.stdout
+    assert file.read_text() == "API_ENDPOINT=endpoint\nAPI_KEY=key\nAPI_SECRET=secret\n"
+    assert file.stat().st_mode & 0o777 == 0o600
+    assert invoke("login", input="n\n").exit_code == 1
+    assert invoke("login", input="y\nprdm_cmp_token\nuid\nendpoint\n").exit_code == 0
+    assert "WORKSPACE_UID=uid" in file.read_text()
+
+
+@pytest.mark.parametrize(
+    "command,expected",
+    [("power-bi-refresh", "sales: OK"), ("sftp-get", "Downloaded 1"), ("sftp-put", "Uploaded 1")],
+)
+def test_integration_streams(monkeypatch, command, expected):
+    from types import SimpleNamespace
+
+    from paradime.cli.integrations import power_bi, sftp
+
+    monkeypatch.setattr(
+        power_bi,
+        "trigger_power_bi_refreshes",
+        lambda **kw: [SimpleNamespace(dataset_name="sales", status="OK", is_failure=False)],
+    )
+    monkeypatch.setattr(sftp, "_build_connection", lambda **kw: SimpleNamespace(host="host"))
+    monkeypatch.setattr(sftp, "get_files", lambda *args, **kw: ["file"])
+    monkeypatch.setattr(sftp, "put_files", lambda *args, **kw: ["file"])
+    args = ["--host", "host", "--user", "u", "--remote-path", "/"]
+    if command == "power-bi-refresh":
+        args = "--client-id c --tenant-id t --client-secret s --group-id g --dataset-names sales".split()
+    elif command == "sftp-put":
+        args += ["--local-pattern", "file"]
+    result = invoke("run", command, *args)
+    assert result.exit_code == 0, result.exception
+    assert expected in result.stdout and not result.stderr
+    assert ("Power BI" if command == "power-bi-refresh" else "SFTP") in result.stdout
+
+
+def test_artifact_streams(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from paradime.cli import bolt
+
+    client = SimpleNamespace(
+        timeout=1, bolt=SimpleNamespace(get_latest_artifact_url=lambda **kw: "url")
+    )
+    monkeypatch.setattr(bolt, "get_cli_client_or_exit", lambda: client)
+    monkeypatch.setattr(bolt, "download", lambda *args, **kw: SimpleNamespace(text="content"))
+    result = invoke("bolt", "artifact", "--slug", "daily", "--output-path", str(tmp_path))
+    assert result.exit_code == 0, result.output
+    assert (
+        "Downloading" in result.stdout and "Artifact saved" in result.stdout and not result.stderr
+    )
+
+
+def test_empty_dinoai_pipe():
+    result = invoke("dinoai", input="")
+    assert result.exit_code == 0 and not result.output
+
+
+def test_base_help():
+    import json
+
+    for path, text in json.loads(Path(__file__).with_name("legacy_help.json").read_text()).items():
+        result = invoke(*path.split(), "--help", terminal_width=80)
+        assert result.exit_code == 0 and result.stdout == text and not result.stderr
+
+
+def test_bare_help():
+    result = invoke()
+    assert result.exit_code == 0 and result.stdout == invoke("--help").stdout and not result.stderr
+
+
+def test_hidden_terminal_token(monkeypatch, terminal, tmp_path):
+    import getpass
+
+    monkeypatch.setattr(getpass, "getpass", lambda prompt: "prdm_wsp_hidden")
+    result = invoke("auth", "login", "--with-token", "--endpoint", "example")
+    assert result.exit_code == 0 and "prdm_wsp_hidden" not in result.output
+    assert "API_SECRET=prdm_wsp_hidden" in (tmp_path / ".paradime/credentials").read_text()
+
+
+@pytest.mark.parametrize(
+    "extra,expected", [([], "from-pipe"), (["--workspace", "explicit"], "explicit")]
+)
+def test_company_workspace_line(tmp_path, extra, expected):
+    result = invoke(
+        "auth",
+        "login",
+        "--endpoint",
+        "example",
+        "--with-token",
+        *extra,
+        input="prdm_cmp_test\nfrom-pipe\n",
+    )
+    assert result.exit_code == 0
+    assert f"WORKSPACE_UID={expected}\n" in (tmp_path / ".paradime/credentials").read_text()

@@ -189,12 +189,12 @@ def _cli_leaks(result: Any) -> List[str]:
 
 
 @pytest.mark.usefixtures("cli_env")
-def test_the_welcome_panel_shows_the_endpoint_without_the_company_token() -> None:
+def test_version_does_not_print_the_endpoint_or_company_token() -> None:
     result = CliRunner().invoke(cli_module.cli, ["version"])
 
     assert result.exit_code == 0, result.output
     assert _cli_leaks(result) == []
-    assert "api.example.test/api/v1/***/graphql" in result.stderr
+    assert "api.example.test" not in result.output
 
 
 @pytest.mark.usefixtures("cli_env")

@@ -1,8 +1,11 @@
 import logging
 import os
+import secrets
 import sys
 from pathlib import Path
 from typing import List, Optional
+
+from dotenv import dotenv_values, load_dotenv
 
 from paradime.client.paradime_client import Paradime
 
@@ -74,3 +77,33 @@ def get_optional_env_var_from_aliases(
             return value
 
     return None
+
+
+def load_credentials(path: Path) -> None:
+    if path.is_file():
+        load_dotenv(dotenv_path=path)
+
+
+def saved_login_exists() -> bool:
+    path = get_credentials_path()
+    if not path.is_file():
+        return False
+    values = dotenv_values(path, interpolate=False)
+    return all(
+        values.get(key) or values.get("PARADIME_" + key) for key in ("API_SECRET", "API_ENDPOINT")
+    )
+
+
+def save_credentials(path: Path, values: dict[str, str]) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary_credentials = path.with_name(f".credentials-{secrets.token_hex(16)}")
+    fd = os.open(temporary_credentials, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            for key, value in values.items():
+                if "\n" in value or "\r" in value:
+                    raise ValueError("Credential fields must be single lines")
+                stream.write(f"{key}={value}\n")
+        temporary_credentials.replace(path)
+    finally:
+        temporary_credentials.unlink(missing_ok=True)

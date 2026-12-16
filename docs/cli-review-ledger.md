@@ -4,3 +4,20 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 
 | Date | PR | Category | Finding | Rule | Check that now catches it | Mode | Why no check |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-16 | #171 | lint-python-version | flake8 E231 inside an f-string failed only on Python 3.13 in CI | Before pushing | none | Manual | The difference comes from the interpreter running flake8; the guide now runs verify on the newest CI Python |
+| 2026-12-15 | 171 | compatibility | Global stream and prompt rules changed old commands | R8, R13 | output and prompts with legacy and new command fixtures | Automatic | |
+| 2026-12-15 | 171 | piped-answers | Pipes failed for login and admin confirmations | R13 | test_piped_login and test_piped_delete plus prompts | Automatic | |
+| 2026-12-15 | 171 | safe-imports | Job files could shadow SDK imports | R6 | test_safe_return_path and R5 safe environment | Automatic | |
+| 2026-12-15 | 171 | discovery | Fixed paths and repeated probes exposed credentials | R5, R12 | handover, test_probe_cache_and_scrubbing and test_unsafe_permissions_skip_probe | Automatic | |
+| 2026-12-15 | 171 | result-streams | Legacy results migrated to stderr | R8 | output and separated integration, artifact and admin stream tests | Automatic | |
+| 2026-12-15 | 171 | integration-headers | New command rules could remove legacy stdout headers | R8 | output and test_integration_streams | Automatic | |
+| 2026-12-15 | 171 | empty-input | Empty piped DinoAI input returned usage error | R13 | test_empty_dinoai_pipe and prompts | Automatic | |
+| 2026-12-15 | 171 | legacy-help | Groups dropped options from legacy help | R4 | test_base_help and hidden command fixtures | Automatic | |
+| 2026-12-15 | 171 | bare-help | Bare command printed nothing | R8 | test_bare_help and output | Automatic | |
+| 2026-12-15 | 171 | noun-ending | Integration routes ended in nouns | R3 | grammar and test_nested_actions | Automatic | |
+| 2026-12-15 | 171 | hidden-token | Terminal token reads could echo secrets | R13 | test_hidden_terminal_token and prompts | Automatic | |
+| 2026-12-15 | 171 | company-workspace | Piped company workspace UID was ignored | R13 | test_company_workspace_line and prompts | Automatic | |
+| 2026-12-15 | 171 | ctl-path | Relative overrides or PATH directories could run a local ctl | R7 | agent and relative and local ctl tests | Automatic | |
+| 2026-12-15 | 171 | windows-launch | Windows dispatch used Unix exec semantics | R5 | handover and Windows path and spawn tests | Automatic | |
+| 2026-12-15 | 171 | depth-marker | A second depth marker disabled handover | R12 | environment and test_only_cli_depth_suppresses_handover | Automatic | |
+| 2026-12-15 | 171 | probe-coverage | An alternate SDK shim could run and metadata probes lacked stdin coverage | R5 | handover, test_another_shim_is_never_probed, test_probe_cannot_consume_child_input and test_untrusted_owner_never_probed | Automatic | |

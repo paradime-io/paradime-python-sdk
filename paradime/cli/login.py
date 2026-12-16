@@ -1,8 +1,114 @@
+import getpass
+import sys
+import warnings
+
 import click
 
-from paradime.cli import console
+from paradime.cli import console, prompts
 from paradime.cli.version import print_version
-from paradime.client.paradime_cli_client import get_credentials_path
+from paradime.client.paradime_cli_client import (
+    get_credentials_path,
+    save_credentials,
+    saved_login_exists,
+)
+
+
+@click.group()
+def auth() -> None:
+    """Manage saved SDK credentials."""
+
+
+def secret_line(label: str) -> str:
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().strip()
+    if sys.stdin.isatty() and sys.stderr.isatty():
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            try:
+                return getpass.getpass(label).strip()
+            except getpass.GetPassWarning as exc:
+                raise click.ClickException(
+                    "Cannot hide terminal input. Pipe the token instead."
+                ) from exc
+    raise click.UsageError("Pipe --with-token input or use a terminal.")
+
+
+@auth.command(name="login")
+@click.option("--with-token", is_flag=True, help="Read a token or API secret from stdin.")
+@click.option("--endpoint", help="API endpoint.")
+@click.option("--workspace", help="Workspace UID for a company token.")
+@click.option("--yes", is_flag=True, help="Overwrite existing credentials.")
+def auth_login(with_token: bool, endpoint: str | None, workspace: str | None, yes: bool) -> None:
+    """Set the API credentials for the Paradime CLI."""
+    path = get_credentials_path()
+    if path.exists() and not yes:
+        prompts.confirm("Do you want to overwrite existing credentials?")
+    if with_token:
+        secret = secret_line("API token: ")
+        if not secret:
+            raise click.UsageError("--with-token requires a secret on stdin.")
+    else:
+        if sys.stdin.isatty() and sys.stderr.isatty():
+            click.echo(
+                "Generate API credentials at https://app.paradime.io/settings/current-workspace",
+                err=True,
+            )
+        secret = prompts.request(
+            "Enter API Secret (or API Token, e.g. one starting with 'prdm_wsp_' or 'prdm_cmp_')",
+            "--with-token",
+            secret=True,
+        )
+    fields = {}
+    if secret.startswith("prdm_cmp_"):
+        if workspace is None and with_token and not sys.stdin.isatty():
+            workspace = sys.stdin.readline().strip()
+        elif workspace is None:
+            workspace = prompts.request(
+                "Enter Workspace UID (needed for workspace-level commands; leave empty to skip)",
+                "--workspace",
+                default="",
+            )
+    elif not secret.startswith("prdm_wsp_"):
+        if with_token:
+            key = secret_line("API key: ")
+            if not key:
+                raise click.UsageError(
+                    "Pass the legacy API key on the second line of --with-token input."
+                )
+        else:
+            key = prompts.request("Enter API Key", "--with-token")
+        fields["API_KEY"] = key
+    fields["API_SECRET"] = secret
+    if workspace:
+        fields["WORKSPACE_UID"] = workspace
+    endpoint = endpoint or prompts.request("Enter API Endpoint", "--endpoint")
+    try:
+        save_credentials(path, {"API_ENDPOINT": endpoint, **fields})
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.success(f"Credentials written to '{path}'.")
+
+
+@auth.command()
+def status() -> None:
+    """Report whether SDK credentials are saved locally."""
+    if not saved_login_exists():
+        raise click.ClickException("No saved credentials. Run paradime auth login.")
+    click.echo("SDK credentials saved.")
+
+
+@auth.command()
+@click.option("--yes", is_flag=True, help="Remove the saved credentials without asking.")
+def logout(yes: bool) -> None:
+    """Remove saved SDK credentials without changing the environment."""
+    path = get_credentials_path()
+    if path.exists() and not yes:
+        prompts.confirm("Remove saved credentials?")
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo("No saved SDK credentials remain.")
 
 
 @click.command()
@@ -28,7 +134,7 @@ def login() -> None:
         hide_input=True,
     )
 
-    credentials_lines = []
+    fields = {}
 
     if api_secret.startswith("prdm_wsp_") or api_secret.startswith("prdm_cmp_"):
         workspace_uid = ""
@@ -39,18 +145,15 @@ def login() -> None:
                 show_default=False,
             )
 
-        credentials_lines.append(f"API_SECRET={api_secret}")
+        fields["API_SECRET"] = api_secret
         if workspace_uid:
-            credentials_lines.append(f"WORKSPACE_UID={workspace_uid}")
+            fields["WORKSPACE_UID"] = workspace_uid
     else:
         api_key = click.prompt("Enter API Key")
-        credentials_lines.append(f"API_KEY={api_key}")
-        credentials_lines.append(f"API_SECRET={api_secret}")
+        fields["API_KEY"] = api_key
+        fields["API_SECRET"] = api_secret
 
     api_endpoint = click.prompt("Enter API Endpoint")
-    credentials_lines.insert(0, f"API_ENDPOINT={api_endpoint}")
+    save_credentials(credentials_path, {"API_ENDPOINT": api_endpoint, **fields})
 
-    # write to env file
-    credentials_path.parent.mkdir(parents=True, exist_ok=True)
-    credentials_path.write_text("\n".join(credentials_lines) + "\n")
     console.success(f"Credentials written to '{credentials_path}'.")

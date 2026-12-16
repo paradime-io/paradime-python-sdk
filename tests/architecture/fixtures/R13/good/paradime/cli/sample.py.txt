@@ -1,2 +1,12 @@
 if sys.stdin.isatty() and sys.stderr.isatty():
     click.prompt("Key")
+prompts.confirm("Delete?")
+def secret_line():
+    if not sys.stdin.isatty():
+        return sys.stdin.readline()
+    if sys.stdin.isatty() and sys.stderr.isatty():
+        return getpass.getpass("Token")
+def auth_login():
+    if secret.startswith("prdm_cmp_"):
+        if workspace is None and with_token and not sys.stdin.isatty():
+            workspace=sys.stdin.readline().strip()

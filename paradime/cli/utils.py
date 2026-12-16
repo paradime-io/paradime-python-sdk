@@ -1,3 +1,4 @@
+from copy import copy
 from typing import Any, Callable, List, Optional
 
 import click
@@ -84,3 +85,22 @@ def _is_set(value: Any) -> bool:
     if isinstance(value, (list, tuple)) and len(value) == 0:
         return False
     return True
+
+
+class VerbGroup(click.Group):
+    def __init__(self, command: click.Command, verb: str):
+        super().__init__(name=command.name, help=command.help, commands={verb: command})
+        self.legacy_command = copy(command)
+        self.legacy_command.hidden = True
+
+
+class CompatibilityGroup(click.Group):
+    def resolve_command(
+        self, ctx: click.Context, args: list[str]
+    ) -> tuple[str | None, click.Command | None, list[str]]:
+        name, command, remaining = super().resolve_command(ctx, args)
+        if isinstance(command, VerbGroup) and (
+            not remaining or remaining[0] not in command.commands
+        ):
+            command = command.legacy_command
+        return name, command, remaining

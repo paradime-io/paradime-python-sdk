@@ -34,7 +34,16 @@ def test_planted(rule):
     fixtures = HERE / "fixtures" / rule
     assert not check(fixtures / "good")
     violations = check(fixtures / "bad")
-    assert len(violations) == {"R5": 3, "R8": 3, "R10": 2, "R16": 2}.get(rule, 1)
+    assert len(violations) == {
+        "R3": 5,
+        "R5": 8,
+        "R12": 3,
+        "R13": 6,
+        "R8": 7,
+        "R7": 2,
+        "R10": 2,
+        "R16": 2,
+    }.get(rule, 1)
 
 
 def project(root):
@@ -70,7 +79,13 @@ def commands(root):
 
     def walk(command, path):
         children = getattr(command, "commands", {})
-        if not children or getattr(command, "invoke_without_command", False):
+        if (
+            hasattr(command, "legacy_command")
+            and command.legacy_command.hidden
+            and not hasattr(command.legacy_command, "commands")
+        ):
+            found[path] = command.legacy_command
+        elif not children or getattr(command, "invoke_without_command", False):
             found[path] = command
         for name, child in children.items():
             walk(child, f"{path} {name}".strip())
@@ -79,13 +94,39 @@ def commands(root):
     return found
 
 
+VERBS = set(
+    "check connect create deactivate delete disconnect download get import list login logout migrate push put refresh rename retry reveal run set show status suspend sync test trigger unsuspend update verify wait".split()
+)
+
+
 def grammar(root):
+    legacy = json.loads((HERE / "aliases.json").read_text())
     errors = []
-    for path, cmd in commands(root).items():
-        if path in ("", "version", "agent") or (path == "__paradime-metadata" and cmd.hidden):
+    tree = commands(root)
+    for path, cmd in tree.items():
+        if path in ("", "version", "agent", "dinoai") or (
+            path == "__paradime-metadata" and cmd.hidden
+        ):
+            continue
+        if (
+            path.startswith("run ")
+            and path in legacy
+            and any(
+                other is cmd and name.startswith("integration ") for name, other in tree.items()
+            )
+        ):
+            continue
+        verb = {
+            "login": "auth login",
+            "bolt artifact": "bolt artifact download",
+            "admin usage": "admin usage show",
+            "admin setup-status": "admin setup-status show",
+        }.get(path)
+        if verb in tree and (path == "login" or tree[verb].callback is cmd.callback):
             continue
         if (
             not re.fullmatch(r"[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)+", path)
+            or (path not in legacy and path.split()[-1] not in VERBS)
             or path.startswith("run ")
             or path in ("bolt artifact", "admin usage", "admin setup-status")
         ):
@@ -148,7 +189,7 @@ def handover(root):
     errors = []
     for path, owner, name, node, guards in calls(root):
         if not re.fullmatch(
-            r"(?:subprocess\.)?(?:run|call|check_call|check_output|Popen)|(?:os\.)?(?:system|exec\w+|spawn\w+)",
+            r"launch|(?:subprocess\.)?(?:run|call|check_call|check_output|Popen)|(?:os\.)?(?:system|exec\w+|spawn\w+)",
             name,
         ):
             continue
@@ -165,17 +206,51 @@ def handover(root):
             and "native" not in text
         ):
             continue
+        if owner == "launch" and (
+            (
+                name == "subprocess.run"
+                and "WINDOWS" in conditions(guards)
+                and ast.unparse(argv) == "[path, *args]"
+            )
+            or (
+                name == "os.execve"
+                and ast.unparse(argv) == "path"
+                and "WINDOWS" not in conditions(guards)
+            )
+        ):
+            continue
         env = next((k.value for k in node.keywords if k.arg == "env"), None)
-        if name in ("os.execve", "os.execvpe") and len(node.args) == 3:
+        if name in ("launch", "os.execve", "os.execvpe") and len(node.args) == 3:
             env = node.args[2]
         marker = isinstance(env, ast.Dict) and any(
             key and ast.unparse(key) == "'PARADIME_CLI_DEPTH'" and ast.unparse(value) == "'1'"
             for key, value in zip(env.keys, env.values)
         )
+        if (
+            name == "launch"
+            and owner == "dispatch"
+            and ast.unparse(node.args[0]) == "ctl_path"
+            and ast.unparse(node.args[1]) == "list(args)"
+        ):
+            continue
+        if (
+            owner == "probe"
+            and name == "subprocess.Popen"
+            and "stdin=subprocess.DEVNULL" in text
+            and ast.unparse(argv) == "[native_path, '__paradime-metadata']"
+            and marker
+            and (
+                len(env.keys) == 1
+                or (len(env.keys) == 2 and ast.unparse(env.values[1]) == "system_environment()")
+            )
+            and "native_path.is_absolute()" in conditions(guards)
+        ):
+            continue
         if not (
             ast.unparse(executable) == "native_path"
             and {"native_path.is_absolute()", "compatible_version(native_path)", "not depth"}
             <= conditions(guards)
+            and "'PYTHONSAFEPATH': '1'" in text
             and marker
         ):
             errors.append(f"{path} {text}")
@@ -193,7 +268,7 @@ def module(root):
         ):
             if root == ROOT:
                 result = subprocess.run(
-                    [sys.executable, "-m", "paradime", "--help"],
+                    [sys.executable, "-P", "-m", "paradime", "--help"],
                     cwd=root,
                     capture_output=True,
                     timeout=5,
@@ -206,6 +281,9 @@ def module(root):
 
 def agent(root):
     errors = []
+    for path, owner, name, node, guards in calls(root):
+        if owner == "dispatch" and name == "shutil.which":
+            errors.append(path)
     for path, cmd in commands(root).items():
         if path.split(" ")[0] != "agent":
             continue
@@ -238,6 +316,8 @@ def conjuncts(node):
 
 
 def output(root):
+    legacy = json.loads((HERE / "aliases.json").read_text())
+    root_calls = [name for _, owner, name, _, _ in calls(root) if owner == "cli"]
     errors = []
     for path, owner, name, node, guards in calls(root):
         if not path.startswith(("paradime/cli/", "paradime/version_check")):
@@ -250,11 +330,23 @@ def output(root):
             or "err=True" in text
             or name.startswith(("err_console.", "sys.stderr."))
         )
-        if printing and not stderr and owner in ("info", "warning", "success", "debug", "error"):
+        if name == "console.header" and not (
+            owner == "print_version"
+            or (
+                path.startswith("paradime/cli/integrations/")
+                and "run " + owner.replace("_", "-") in legacy
+            )
+        ):
+            errors.append(f"{path} {owner} {text}")
+        if printing and stderr and owner in ("header", "info", "success", "warning", "debug"):
+            errors.append(f"{path} {owner} {text}")
+        if printing and not stderr and owner == "error":
             errors.append(f"{path} {owner} {text}")
         if re.search(noise, text + " " + owner if printing else name, re.I):
             if not terminal(guards, "stdout", "stderr") or (printing and not stderr):
                 errors.append(f"{path} {owner} {text}")
+    if root_calls and "ctx.get_help" not in root_calls:
+        errors.append("Missing bare help")
     return errors
 
 
@@ -344,6 +436,10 @@ def environment(root):
             pairs.discard(tuple(ast.literal_eval(node.args[0])))
     errors = [key for key, alias in pairs]
     for path, key in env_reads(root):
+        if key.endswith("_DEPTH") and key.startswith("PARADIME_") and key != "PARADIME_CLI_DEPTH":
+            errors.append(f"{path} {key}")
+        if path == "paradime/cli/handover.py" and key in ("PATH", "SYSTEMROOT"):
+            continue
         if path.startswith("paradime/cli/") or path in (
             CLIENT,
             "paradime/version_check.py",
@@ -360,10 +456,37 @@ def environment(root):
     return errors
 
 
+LEGACY_PROMPTS = {
+    "admin/bolt": "delete",
+    "admin/workspaces": "delete",
+    "admin/connections": "delete",
+    "admin/environments": "delete",
+    "admin/users": "deactivate",
+    "admin/integrations": "disconnect",
+    "admin/agent_integrations": "disconnect",
+    "admin/env_vars": "set_variables",
+    "login": "login",
+}
+
+
 def prompts(root):
     errors = []
     for path, owner, name, node, guards in calls(root):
         if not path.startswith("paradime/cli/"):
+            continue
+        if owner == "dinoai" and name == "click.UsageError" and "--message" in ast.unparse(node):
+            errors.append(path)
+        if (
+            owner in ("auth_login", "secret_line")
+            and name == "sys.stdin.readline"
+            and "not sys.stdin.isatty()" not in conditions(guards)
+        ):
+            errors.append(path)
+        if name == "confirmed":
+            errors.append(path)
+        if LEGACY_PROMPTS.get(path.removeprefix("paradime/cli/").removesuffix(".py")) == owner:
+            continue
+        if name == "prompts.confirm" or (path == "paradime/cli/prompts.py" and name == "confirm"):
             continue
         if name.split(".")[-1] in (
             "prompt",
@@ -376,6 +499,17 @@ def prompts(root):
         ) or any(k.arg == "prompt" and ast.unparse(k.value) != "False" for k in node.keywords):
             if not terminal(guards, "stdin", "stderr"):
                 errors.append(f"{path} {owner} {ast.unparse(node)}")
+    login_calls = [
+        (name, node, conditions(guards))
+        for _, owner, name, node, guards in calls(root)
+        if owner == "auth_login"
+    ]
+    if any("prdm_cmp_" in ast.unparse(node) for _, node, _ in login_calls) and not any(
+        name == "sys.stdin.readline"
+        and {"workspace is None", "with_token", "not sys.stdin.isatty()"} <= guards
+        for name, _, guards in login_calls
+    ):
+        errors.append("Missing company workspace input")
     return errors
 
 

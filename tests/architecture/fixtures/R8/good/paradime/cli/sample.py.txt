@@ -1,2 +1,6 @@
 if sys.stdout.isatty() and sys.stderr.isatty():
     print("Welcome", file=sys.stderr)
+def success(message):
+    console.print(message)
+def cli(ctx):
+    click.echo(ctx.get_help())
