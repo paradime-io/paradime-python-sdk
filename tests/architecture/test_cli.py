@@ -35,11 +35,13 @@ def test_planted(rule):
     fixtures = HERE / "fixtures" / rule
     assert not check(fixtures / "good")
     violations = check(fixtures / "bad")
+    if rule == "R11":
+        assert "personal_credentials_enabled must exclude scoped runs" in violations
     assert len(violations) == {
         "R3": 5,
         "R5": 14,
         "R19": 4,
-        "R11": 8,
+        "R11": 14,
         "R12": 4,
         "R13": 9,
         "R8": 7,
@@ -538,6 +540,38 @@ def forbidden_dotenv_reference(path, node):
     )
 
 
+def direct_run_token_read(node):
+    if isinstance(node, ast.Compare) and isinstance(node.ops[0], (ast.In, ast.NotIn)):
+        key = node.left
+    elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load):
+        key = node.slice
+    elif isinstance(node, ast.Call):
+        name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+        if name not in {"getenv", "get", "pop", "setdefault", "__getitem__", "__contains__"}:
+            return False
+        key = (
+            node.args[0]
+            if node.args
+            else next((kw.value for kw in node.keywords if kw.arg == "key"), None)
+        )
+    else:
+        return False
+    return (
+        isinstance(key, ast.Constant)
+        and isinstance(key.value, str)
+        and key.value.startswith("PARADIME_RUN_TOKEN")
+    )
+
+
+def guard_return(function):
+    if function is None:
+        return None
+    returns = [node for node in ast.walk(function) if isinstance(node, ast.Return)]
+    if len(returns) != 1 or returns[0] is not function.body[-1]:
+        return None
+    return returns[0].value
+
+
 def dotenv_errors(root):
     allowed_calls = set()
     for path, owner, name, node, guards in calls(root):
@@ -562,25 +596,44 @@ def dotenv_errors(root):
         ):
             allowed_calls.add(node.func)
 
+    tree = source_trees(root).get(CLIENT)
+    functions = (
+        {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)} if tree else {}
+    )
+    scoped = functions.get("in_scoped_run")
+    allowed_reads = set(ast.walk(scoped)) if scoped else set()
     violations = set()
     for path, tree in source_trees(root).items():
         for node in ast.walk(tree):
             if node not in allowed_calls and forbidden_dotenv_reference(path, node):
                 violations.add(f"{path}:{node.lineno} unapproved dotenv access")
-    tree = source_trees(root).get(CLIENT)
-    if tree is None or not any(
-        isinstance(function, ast.FunctionDef)
-        and function.name == "personal_credentials_enabled"
-        and any(
-            isinstance(node, ast.Return)
-            and node.value
-            and "'PARADIME_RUN_TOKEN' not in os.environ"
-            in {ast.unparse(term) for term in conjuncts(node.value)}
-            for node in function.body
-        )
-        for function in tree.body
+            if node not in allowed_reads and direct_run_token_read(node):
+                violations.add(f"{path}:{node.lineno} run-token read outside in_scoped_run")
+
+    errors = functions.get("get_env_var_from_aliases")
+    if not errors or not any(
+        isinstance(node, ast.If)
+        and ast.unparse(node.test) == "in_scoped_run()"
+        and isinstance(node.body[0], ast.Raise)
+        for node in errors.body
     ):
-        violations.add("personal_credentials_enabled must check run-token presence")
+        violations.add("get_env_var_from_aliases must guard the scoped error with in_scoped_run()")
+    expected = {"'PARADIME_RUN_TOKEN' in os.environ", "'PARADIME_RUN_TOKEN_FILE' in os.environ"}
+    scope_value = guard_return(scoped)
+    if scope_value is None:
+        violations.add("in_scoped_run must have exactly one return")
+    elif not (
+        isinstance(scope_value, ast.BoolOp)
+        and isinstance(scope_value.op, ast.Or)
+        and {ast.unparse(term) for term in scope_value.values} == expected
+    ):
+        violations.add("in_scoped_run must check both run variables by presence")
+
+    enabled = guard_return(functions.get("personal_credentials_enabled"))
+    if enabled is None:
+        violations.add("personal_credentials_enabled must have exactly one return")
+    elif "not in_scoped_run()" not in {ast.unparse(term) for term in conjuncts(enabled)}:
+        violations.add("personal_credentials_enabled must exclude scoped runs")
     return sorted(violations)
 
 
@@ -901,3 +954,20 @@ def metadata_guard(tree, function):
             ):
                 return False
     return False
+
+
+@pytest.mark.parametrize(
+    "function,early_return",
+    [
+        ("in_scoped_run", 'if os.environ.get("PARADIME_RUN_TOKEN_FILE") == "": return False'),
+        ("in_scoped_run", "return False"),
+        ("personal_credentials_enabled", "return True"),
+    ],
+)
+def test_R11_rejects_additional_returns(tmp_path, function, early_return):
+    source = HERE / "fixtures/R11/good" / (CLIENT + ".txt")
+    target = tmp_path / (CLIENT + ".txt")
+    target.parent.mkdir(parents=True)
+    signature = f"def {function}():"
+    target.write_text(source.read_text().replace(signature, f"{signature}\n    {early_return}"))
+    assert f"{function} must have exactly one return" in reader(tmp_path)
