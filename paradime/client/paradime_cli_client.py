@@ -103,7 +103,13 @@ def save_credentials(path: Path, values: dict[str, str]) -> None:
     path = path.resolve()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temporary_credentials = path.with_name(f".credentials-{secrets.token_hex(16)}")
-    fd = os.open(temporary_credentials, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        fd = os.open(temporary_credentials, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except OSError as exc:
+        if exc.errno not in (errno.EROFS, errno.EACCES) or not path.is_file():
+            raise
+        _overwrite_existing(path, content)
+        return
     try:
         with os.fdopen(fd, "w") as stream:
             stream.write(content)

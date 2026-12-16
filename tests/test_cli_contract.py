@@ -437,3 +437,17 @@ def test_login_without_writable_temp_directory(tmp_path, monkeypatch, error, lin
     assert credentials.is_symlink() == linked
     assert target.stat().st_ino == inode
     assert target.read_text() == "API_ENDPOINT=endpoint\nAPI_SECRET=prdm_wsp_new\n"
+
+
+def test_login_cannot_fall_back_to_creating_an_unprotected_file(tmp_path, monkeypatch):
+    original = os.open
+
+    def restricted_open(path, flags, *args, **kwargs):
+        if flags & os.O_EXCL:
+            raise OSError(errno.EROFS, "read only")
+        return original(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", restricted_open)
+    result = invoke("login", input="prdm_wsp_test\nendpoint\n")
+    assert result.exit_code == 1 and "read only" in result.stderr
+    assert not (tmp_path / ".paradime/credentials").exists()

@@ -43,7 +43,7 @@ def test_planted(rule):
         "R13": 8,
         "R8": 7,
         "R7": 4,
-        "R10": 3,
+        "R10": 4,
         "R15": 2,
         "R16": 2,
     }.get(rule, 1)
@@ -401,6 +401,15 @@ KEYS = "API_ENDPOINT API_KEY API_SECRET WORKSPACE_UID".split()
 
 def permissions(root):
     errors = []
+    source = root / (CLIENT if root == ROOT else "paradime/cli/sample.py.txt")
+    for function in ast.parse(source.read_text()).body:
+        if not isinstance(function, ast.FunctionDef) or function.name != "save_credentials":
+            continue
+        for statement in function.body:
+            if "os.open(temporary_credentials," in ast.unparse(statement) and not isinstance(
+                statement, ast.Try
+            ):
+                errors.append("Handle exclusive credential open failures")
     writes = [name for _, owner, name, _, _ in calls(root) if owner == "save_credentials"]
     if "temporary_credentials.replace" in writes and (
         "path.resolve" not in writes
