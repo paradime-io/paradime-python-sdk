@@ -42,3 +42,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #174 | primary-gid | An empty member list hid accounts sharing the primary GID | R5 | test_private_group_requires_exclusive_primary_gid covers shared primary groups, root and lookup failures | Automatic | |
 | 2026-12-15 | #174 | ancestor-trust | A writable grandparent could replace the binary directory | R5 | test_untrusted_grandparent_prevents_handover and test_cached_binary_loses_trust_when_ancestor_changes | Automatic | |
 | 2026-12-15 | #174 | login-status | Scoped status ignored saved credentials | R11 | test_scoped_login_status_and_overwrite_check | Automatic | |
+| 2026-12-15 | #174 | dotenv-values | Whitespace and on incorrectly disabled credential loading | R11 | test_normal_login_loading_preserves_environment and test_personal_credentials_stay_out_of_scoped_runs | Automatic | |

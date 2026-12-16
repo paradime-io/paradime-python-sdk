@@ -26,7 +26,7 @@ def saved_credentials(tmp_path, monkeypatch):
     [
         {"PARADIME_RUN_TOKEN": "scoped"},
         {"PARADIME_RUN_TOKEN": "", "PYTHON_DOTENV_DISABLED": "0"},
-        *[{"PYTHON_DOTENV_DISABLED": value} for value in ("1", "TrUe", "t", "YES", "Y", "on")],
+        *[{"PYTHON_DOTENV_DISABLED": value} for value in ("1", "TrUe", "t", "YES", "Y")],
     ],
 )
 def test_personal_credentials_stay_out_of_scoped_runs(saved_credentials, monkeypatch, settings):
@@ -62,7 +62,7 @@ def test_scoped_login_status_and_overwrite_check(saved_credentials, monkeypatch,
     assert not set(PERSONAL).intersection(os.environ)
 
 
-@pytest.mark.parametrize("disabled", [None, "", "0", "false", "no"])
+@pytest.mark.parametrize("disabled", [None, "", "0", "false", "no", "on", " 1", "true "])
 def test_normal_login_loading_preserves_environment(saved_credentials, monkeypatch, disabled):
     if disabled is not None:
         monkeypatch.setenv("PYTHON_DOTENV_DISABLED", disabled)

@@ -82,14 +82,13 @@ def get_optional_env_var_from_aliases(
 
 
 def personal_credentials_enabled() -> bool:
-    disabled = os.getenv("PYTHON_DOTENV_DISABLED", "").strip().casefold()
+    disabled = os.getenv("PYTHON_DOTENV_DISABLED", "").casefold()
     return "PARADIME_RUN_TOKEN" not in os.environ and disabled not in {
         "1",
         "true",
         "t",
         "yes",
         "y",
-        "on",
     }
 
 
