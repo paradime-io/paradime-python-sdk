@@ -1,2 +1,4 @@
 if sys.stdout.isatty() and sys.stderr.isatty():
     print("Welcome", file=sys.stderr)
+def success(message):
+    console.print(message)

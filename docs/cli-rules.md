@@ -9,12 +9,12 @@
 | R5 | Use an absolute native path, verify compatibility and reject repeated dispatch before passing a child depth marker. Only a marked absolute metadata probe may precede version validation. Route ctl separately. | A bare paradime can start itself. | Checked | tests/architecture/test_cli.py::handover |
 | R6 | Run SDK Click directly from python -m paradime. | The return route must bypass handover. | Checked | tests/architecture/test_cli.py::module |
 | R7 | Forward agent arguments only to paradime-ctl. | A second implementation would diverge. | Checked | tests/architecture/test_cli.py::agent |
-| R8 | Reserve stdout for results. Gate banners and notices on both output terminals and use stderr. | Pipes must receive clean data. | Checked | tests/architecture/test_cli.py::output |
+| R8 | Preserve the exact stdout/stderr split of existing commands, including integration headers. Reserve stdout for results on new commands. Global banners and notices require two output terminals and stderr. | Pipes must receive clean data. | Checked | tests/architecture/test_cli.py::output |
 | R9 | Respect NO_COLOR even on a terminal. | Escape sequences can spoil captured output. | Checked | tests/architecture/test_cli.py::colour |
 | R10 | Create a fresh credentials file with exclusive mode 0600. | Changing permissions later exposes secrets briefly. | Checked | tests/architecture/test_cli.py::permissions |
 | R11 | Read SDK credentials only in paradime/client/paradime_cli_client.py. | One reader keeps environment precedence consistent. | Checked | tests/architecture/test_cli.py::reader |
 | R12 | Prefix SDK settings with PARADIME_ and keep each legacy pair together in the client. Use HOMEBREW_PREFIX only to locate a Homebrew install. | Existing jobs depend on both spellings. | Checked | tests/architecture/test_cli.py::environment |
-| R13 | Require terminal stdin and stderr before any prompt, including inside shared confirmation helpers. | Scheduled commands cannot answer. | Checked | tests/architecture/test_cli.py::prompts |
+| R13 | Keep legacy piped answers, help and exit codes. New commands require terminal stdin and stderr to prompt and --yes for scripted destruction. | Scheduled commands cannot answer. | Checked | tests/architecture/test_cli.py::prompts |
 | R14 | Add no code comments in Python changes relative to origin/main. | Names and tests should explain new code. | Checked | tests/architecture/test_cli.py::comments |
 | R15 | Give each checked rule a test and each test a rule ID. Explain manual rules. | Unlinked rules drift. | Checked | tests/architecture/test_cli.py::rules |
 | R16 | Explain manual findings and automate categories seen on two dates. | Repeated misses need regression coverage. | Checked | tests/architecture/test_cli.py::ledger |

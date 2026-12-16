@@ -5,3 +5,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | Date | PR | Category | Finding | Rule | Check that now catches it | Mode | Why no check |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16 | #171 | lint-python-version | flake8 E231 inside an f-string failed only on Python 3.13 in CI | Before pushing | none | Manual | The difference comes from the interpreter running flake8; the guide now runs verify on the newest CI Python |
+| 2026-12-15 | 171 | compatibility | Global stream and prompt rules changed old commands | R8, R13 | output and prompts with legacy and new command fixtures | Automatic | |

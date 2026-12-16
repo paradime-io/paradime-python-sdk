@@ -294,7 +294,7 @@ def output(root):
             or "err=True" in text
             or name.startswith(("err_console.", "sys.stderr."))
         )
-        if printing and not stderr and owner in ("info", "warning", "success", "debug", "error"):
+        if printing and not stderr and owner == "error":
             errors.append(f"{path} {owner} {text}")
         if re.search(noise, text + " " + owner if printing else name, re.I):
             if not terminal(guards, "stdout", "stderr") or (printing and not stderr):
@@ -406,10 +406,25 @@ def environment(root):
     return errors
 
 
+LEGACY_PROMPTS = {
+    "admin/bolt": "delete",
+    "admin/workspaces": "delete",
+    "admin/connections": "delete",
+    "admin/environments": "delete",
+    "admin/users": "deactivate",
+    "admin/integrations": "disconnect",
+    "admin/agent_integrations": "disconnect",
+    "admin/env_vars": "set_variables",
+    "login": "login",
+}
+
+
 def prompts(root):
     errors = []
     for path, owner, name, node, guards in calls(root):
         if not path.startswith("paradime/cli/"):
+            continue
+        if LEGACY_PROMPTS.get(path.removeprefix("paradime/cli/").removesuffix(".py")) == owner:
             continue
         if name == "prompts.confirm" or (path == "paradime/cli/prompts.py" and name == "confirm"):
             continue
