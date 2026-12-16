@@ -59,4 +59,4 @@ uv build
 
 Run `make verify` on the newest Python in the CI matrix too: linters read f-strings differently from 3.12 on.
 
-Use one line of five or six natural words per commit. No type prefix, body, trailers, co-author lines or tool attribution anywhere. Target `feature-paradime-command` and use PR titles matching `ENG-<n> <summary>`. Open PRs as drafts until their review turn. Marking ready starts the one review. Check every PR against these rules. Record and fix misses in the same PR following the ledger.
+Use one line of five or six natural words per commit. No type prefix, body, trailers, co-author lines or tool attribution anywhere. Open PRs into the current feature branch, or main when none is open. Use PR titles matching `ENG-<n> <summary>`. Open PRs as drafts until their review turn. Marking ready starts the one review. Check every PR against these rules. Record and fix misses in the same PR following the ledger.

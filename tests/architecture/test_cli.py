@@ -44,6 +44,7 @@ def test_planted(rule):
         "R8": 7,
         "R7": 3,
         "R10": 3,
+        "R15": 2,
         "R16": 2,
     }.get(rule, 1)
 
@@ -593,6 +594,12 @@ def rows(path):
 
 def rules(root):
     errors = []
+    guide = (root / "CLAUDE.md").read_text()
+    if (
+        "Open PRs into the current feature branch, or main when none is open" not in guide
+        or "feature-paradime-command" in guide
+    ):
+        errors.append("Guide must follow the current PR base")
     seen = set()
     for rule, what, why, mode, check in rows(root / "docs/cli-rules.md"):
         if not what or not why or rule in seen or not re.fullmatch("R[0-9]+", rule):

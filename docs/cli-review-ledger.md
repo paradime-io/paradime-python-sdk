@@ -31,3 +31,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #170 | windows-discovery | The SDK attempted an unsupported Windows handover | R5 | handover and test_windows_runs_sdk_without_native_discovery | Automatic | |
 | 2026-12-15 | #170 | windows-probes | Other Windows SDK executables were probed and required unused trust code | R5 | Windows candidate rejection fixture and test_windows_runs_sdk_without_native_discovery | Automatic | |
 | 2026-12-15 | #170 | agent-wording | Help described forwarding and installation guidance used an internal product name | R7 | agent, test_version_help_and_no_banner and test_ctl_override_path_and_missing | Automatic | |
+| 2026-12-15 | #170 | guide-base | Guide named a feature branch that will close | R15 | rules checks the guide wording against a fixed branch fixture | Automatic | |
