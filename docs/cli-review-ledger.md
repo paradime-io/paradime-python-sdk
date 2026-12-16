@@ -47,3 +47,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #174 | run-credential-hint | Missing run credentials incorrectly suggested personal login | R11 | test_scoped_missing_secret_explains_run_credentials and test_unscoped_missing_secret_keeps_login_hint | Automatic | |
 | 2026-12-15 | #175 | run-token-file | A run using a token file could import personal credentials when the direct token was absent. | R11 | reader and test_run_token_file_blocks_personal_login cover presence, empty values and unavailable files. | Automatic | |
 | 2026-12-15 | #175 | scoped-error-guard | A direct token read could bypass file-based scope in credential errors | R11 | direct_run_token_read and the get_env_var_from_aliases guard check | Automatic | |
+| 2026-12-15 | #175 | guard-returns | An earlier return could bypass a valid final guard | R11 | guard_return and test_R11_rejects_additional_returns | Automatic | |

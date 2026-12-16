@@ -561,6 +561,15 @@ def direct_run_token_read(node):
     )
 
 
+def guard_return(function):
+    if function is None:
+        return None
+    returns = [node for node in ast.walk(function) if isinstance(node, ast.Return)]
+    if len(returns) != 1 or returns[0] is not function.body[-1]:
+        return None
+    return returns[0].value
+
+
 def dotenv_errors(root):
     allowed_calls = set()
     for path, owner, name, node, guards in calls(root):
@@ -608,21 +617,20 @@ def dotenv_errors(root):
     ):
         violations.add("get_env_var_from_aliases must guard the scoped error with in_scoped_run()")
     expected = {"'PARADIME_RUN_TOKEN' in os.environ", "'PARADIME_RUN_TOKEN_FILE' in os.environ"}
-    if not scoped or not any(
-        isinstance(node, ast.Return)
-        and isinstance(node.value, ast.BoolOp)
-        and isinstance(node.value.op, ast.Or)
-        and {ast.unparse(term) for term in node.value.values} == expected
-        for node in scoped.body
+    scope_value = guard_return(scoped)
+    if scope_value is None:
+        violations.add("in_scoped_run must have exactly one return")
+    elif not (
+        isinstance(scope_value, ast.BoolOp)
+        and isinstance(scope_value.op, ast.Or)
+        and {ast.unparse(term) for term in scope_value.values} == expected
     ):
         violations.add("in_scoped_run must check both run variables by presence")
-    guard = functions.get("personal_credentials_enabled")
-    if not guard or not any(
-        isinstance(node, ast.Return)
-        and node.value
-        and "not in_scoped_run()" in {ast.unparse(term) for term in conjuncts(node.value)}
-        for node in guard.body
-    ):
+
+    enabled = guard_return(functions.get("personal_credentials_enabled"))
+    if enabled is None:
+        violations.add("personal_credentials_enabled must have exactly one return")
+    elif "not in_scoped_run()" not in {ast.unparse(term) for term in conjuncts(enabled)}:
         violations.add("personal_credentials_enabled must exclude scoped runs")
     return sorted(violations)
 
@@ -944,3 +952,20 @@ def metadata_guard(tree, function):
             ):
                 return False
     return False
+
+
+@pytest.mark.parametrize(
+    "function,early_return",
+    [
+        ("in_scoped_run", 'if os.environ.get("PARADIME_RUN_TOKEN_FILE") == "": return False'),
+        ("in_scoped_run", "return False"),
+        ("personal_credentials_enabled", "return True"),
+    ],
+)
+def test_R11_rejects_additional_returns(tmp_path, function, early_return):
+    source = HERE / "fixtures/R11/good" / (CLIENT + ".txt")
+    target = tmp_path / (CLIENT + ".txt")
+    target.parent.mkdir(parents=True)
+    signature = f"def {function}():"
+    target.write_text(source.read_text().replace(signature, f"{signature}\n    {early_return}"))
+    assert f"{function} must have exactly one return" in reader(tmp_path)
