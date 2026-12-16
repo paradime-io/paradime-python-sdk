@@ -6,6 +6,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
+import click
+
 from paradime.version import get_sdk_version
 
 logger = logging.getLogger(__name__)
@@ -89,10 +91,11 @@ def _is_newer(latest: str, current: str) -> bool:
 
 def _emit_upgrade_notice(current: str, latest: str) -> None:
     message = f"A new version of the Paradime SDK is available: {current} -> {latest}."
-    if sys.stderr.isatty():
-        print(f"\033[1;33m⚠ {message}\033[0m", file=sys.stderr)
-    else:
-        print(f"⚠ {message}", file=sys.stderr)
+    if sys.stdout.isatty() and sys.stderr.isatty():
+        if "NO_COLOR" not in os.environ:
+            print(f"\033[1;33m⚠ {message}\033[0m", file=sys.stderr)
+        else:
+            print(f"⚠ {message}", file=sys.stderr)
 
 
 def check_for_new_version() -> None:
@@ -103,6 +106,19 @@ def check_for_new_version() -> None:
     not hit PyPI on every invocation. Set PARADIME_DISABLE_VERSION_CHECK=1 to disable.
     All network and filesystem errors are swallowed so this never breaks user code.
     """
+    ctx = click.get_current_context(silent=True)
+    if (
+        not sys.stdout.isatty()
+        or not sys.stderr.isatty()
+        or "CI" in os.environ
+        or os.getenv("PARADIME_NO_UPDATE_CHECK") == "1"
+        or os.getenv("PARADIME_OUTPUT") == "json"
+        or (
+            ctx
+            and (ctx.meta.get("json_output") or ctx.params.get("json") or ctx.params.get("as_json"))
+        )
+    ):
+        return
     global _already_checked_this_process
     if _already_checked_this_process:
         return
@@ -118,7 +134,7 @@ def check_for_new_version() -> None:
         latest = _get_latest_version()
         if latest is None:
             return
-        if _is_newer(latest, current):
+        if sys.stdout.isatty() and sys.stderr.isatty() and _is_newer(latest, current):
             _emit_upgrade_notice(current=current, latest=latest)
     except Exception as e:
         logger.debug("Paradime SDK version check failed: %s", e)

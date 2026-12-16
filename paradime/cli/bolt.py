@@ -21,7 +21,7 @@ from paradime.cli.rich_text_output import (
     print_run_status,
     print_success,
 )
-from paradime.cli.version import print_version
+from paradime.cli.utils import VerbGroup
 from paradime.client.api_exception import (
     ParadimeAPIException,
     ParadimeException,
@@ -156,8 +156,6 @@ def schedule_retry(wait: bool, json: bool, slug: str) -> None:
 
     SLUG is the schedule's slug.
     """
-    if not json:
-        print_version()
 
     client = get_cli_client_or_exit()
     try:
@@ -218,8 +216,6 @@ def run(
 
     SLUG is the schedule's slug.
     """
-    if not json:
-        print_version()
 
     # trigger run
     client = get_cli_client_or_exit()
@@ -256,8 +252,6 @@ def retry(retry_all: bool, wait: bool, json: bool, run_id: int) -> None:
     """
     Retry a failed Paradime Bolt run.
     """
-    if not json:
-        print_version()
 
     client = get_cli_client_or_exit()
     try:
@@ -296,7 +290,6 @@ def verify(path: str) -> None:
     Supports both the flat ``paradime_schedules.yml`` layout and the modular
     ``.bolt/`` folder layout.
     """
-    print_version()
     schedule_path = Path(path)
 
     # Fetch existing schedule names from the backend early so we can use
@@ -421,7 +414,6 @@ def migrate(path: str) -> None:
     Cross-references in deferred_schedule, turbo_ci, and schedule_trigger
     are also updated to use slug-based fields.
     """
-    print_version()
     schedule_path = Path(path)
 
     client = get_cli_client_or_exit()
@@ -506,7 +498,6 @@ def artifact(
     """
     Download the latest artifact from a Paradime Bolt schedule.
     """
-    print_version()
     client = get_cli_client_or_exit()
     try:
         print_artifact_downloading(schedule_name=slug, artifact_path=artifact_path)
@@ -547,4 +538,4 @@ bolt.add_command(retry)
 bolt.add_command(schedule)
 bolt.add_command(verify)
 bolt.add_command(migrate)
-bolt.add_command(artifact)
+bolt.add_command(VerbGroup(artifact, "download"))

@@ -32,11 +32,11 @@ def cli_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(api_client_module.requests, "post", lambda **kwargs: FakeResponse())
 
 
-def test_the_welcome_panel_goes_to_stderr() -> None:
+def test_no_welcome_panel_on_either_stream() -> None:
     result = CliRunner().invoke(cli_module.cli, ["bolt", "run", "daily", "--json"])
 
     assert result.exit_code == 0, result.output
-    assert "Paradime CLI" in result.stderr
+    assert "Paradime CLI" not in result.stderr
     assert "Paradime CLI" not in result.stdout
 
 

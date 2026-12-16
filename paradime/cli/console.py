@@ -16,15 +16,12 @@ from contextlib import contextmanager
 from typing import Generator, Iterable, Sequence
 
 from rich import box
-from rich.columns import Columns
 from rich.console import Console
 from rich.panel import Panel
 from rich.status import Status
 from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
-
-from paradime.client.redaction import redact_endpoint
 
 # ---------------------------------------------------------------------------
 # Theme — Paradime brand colours, scoped so we never fight the host terminal
@@ -43,8 +40,15 @@ _THEME = Theme(
     }
 )
 
-console = Console(theme=_THEME, highlight=False)
-err_console = Console(theme=_THEME, stderr=True, highlight=False)
+console = Console(
+    color_system=None if "NO_COLOR" in os.environ else "auto", theme=_THEME, highlight=False
+)
+err_console = Console(
+    color_system=None if "NO_COLOR" in os.environ else "auto",
+    theme=_THEME,
+    stderr=True,
+    highlight=False,
+)
 
 # ---------------------------------------------------------------------------
 # Log level — controlled by PARADIME_LOG_LEVEL env var
@@ -59,17 +63,17 @@ _LOG_LEVEL = os.environ.get("PARADIME_LOG_LEVEL", "info").lower()
 
 def info(message: str) -> None:
     """Dim informational line — background process noise."""
-    console.print(f"[muted]ℹ[/]  {message}", highlight=False)
+    err_console.print(f"[muted]ℹ[/]  {message}", highlight=False)
 
 
 def success(message: str) -> None:
     """Green success confirmation."""
-    console.print(f"[success]✓[/]  {message}")
+    err_console.print(f"[success]✓[/]  {message}")
 
 
 def warning(message: str) -> None:
     """Yellow warning — non-fatal, worth reading."""
-    console.print(f"[warning]⚠[/]  {message}")
+    err_console.print(f"[warning]⚠[/]  {message}")
 
 
 def error(message: str, *, exit_code: int | None = None) -> None:
@@ -82,7 +86,7 @@ def error(message: str, *, exit_code: int | None = None) -> None:
 def debug(message: str) -> None:
     """Only shown when PARADIME_LOG_LEVEL=debug."""
     if _LOG_LEVEL == "debug":
-        console.print(f"[muted]  {message}[/]")
+        err_console.print(f"[muted]  {message}[/]")
 
 
 def is_debug() -> bool:
@@ -166,7 +170,7 @@ def spinner(message: str) -> Generator[Status, None, None]:
             status.update("Waiting for completion…")
         success("Sync complete.")
     """
-    with console.status(f"[muted]{message}[/]", spinner="dots") as status:
+    with err_console.status(f"[muted]{message}[/]", spinner="dots") as status:
         yield status
 
 
@@ -203,107 +207,6 @@ def table(
     for row in rows:
         t.add_row(*row)
     console.print(t)
-
-
-# ---------------------------------------------------------------------------
-# Welcome panel
-# ---------------------------------------------------------------------------
-
-# Paradime dino logo in block characters, coloured purple
-_LOGO_LINES = [
-    "         ▄▄▄▄▄▄▄▄",
-    "        ██████████",
-    "        ██ ███████",
-    "        ██████████▄",
-    "        ████▌      ",
-    "   ▄▄  ██████████ ",
-    "   ████████████▌  ",
-    "    ▀████████▀    ",
-    "      ██   ██     ",
-    "      ██   ██     ",
-    "      ▐▌   ▐▌     ",
-]
-
-
-def welcome_panel(version: str, workspace_endpoint: str | None = None) -> None:
-    """
-    Render the Paradime CLI welcome panel on stderr — shown on every `paradime` invocation.
-
-    Layout mirrors the Claude Code welcome screen:
-      left  — logo, version badge, workspace info
-      right — quick-start tips and documentation links
-    """
-    # ── Left column ──────────────────────────────────────────────────────────
-    logo = Text("\n".join(_LOGO_LINES), style="#827be6")
-
-    badge = Text()
-    badge.append("  Paradime CLI ", style="bold #827be6")
-    badge.append(f"v{version}", style="bold white")
-
-    workspace_line = Text()
-    if workspace_endpoint:
-        # Show just the domain part for brevity
-        domain = (
-            redact_endpoint(workspace_endpoint)
-            .replace("https://", "")
-            .replace("http://", "")
-            .rstrip("/")
-        )
-        workspace_line.append(f"  {domain}", style="dim")
-    else:
-        workspace_line.append("  No workspace configured", style="dim")
-
-    left = Text.assemble(
-        "\n",
-        logo,
-        "\n\n",
-        badge,
-        "\n",
-        workspace_line,
-        "\n",
-    )
-
-    # ── Right column ─────────────────────────────────────────────────────────
-    right = Text()
-    right.append("Getting started\n", style="bold")
-    right.append("─" * 36 + "\n", style="dim")
-    right.append("Run ", style="dim")
-    right.append("paradime login", style="bold #827be6")
-    right.append(" to connect your workspace\n", style="dim")
-    right.append("Run ", style="dim")
-    right.append("paradime bolt run <schedule>", style="bold #827be6")
-    right.append(" to trigger a Bolt run\n", style="dim")
-    right.append("Run ", style="dim")
-    right.append("paradime dinoai", style="bold #827be6")
-    right.append(" to invoke the DinoAI Agent\n", style="dim")
-    right.append("Run ", style="dim")
-    right.append("paradime run --help", style="bold #827be6")
-    right.append(" to list integrations\n\n", style="dim")
-    right.append("Documentation\n", style="bold")
-    right.append("─" * 36 + "\n", style="dim")
-    right.append("Docs    ", style="dim")
-    right.append("https://docs.paradime.io\n", style="underline #9696a0")
-    right.append("Examples  ", style="dim")
-    right.append(
-        "https://github.com/paradime-io/paradime-python-sdk/tree/main/examples\n",
-        style="underline #9696a0",
-    )
-
-    # ── Assemble two-column layout inside a panel ────────────────────────────
-    cols = Columns(
-        [left, right],
-        equal=False,
-        expand=True,
-    )
-
-    panel = Panel(
-        cols,
-        title=f"[bold #827be6]Paradime CLI[/] [dim]v{version}[/]",
-        border_style="#827be6",
-        padding=(0, 1),
-    )
-
-    err_console.print(panel)
 
 
 # ---------------------------------------------------------------------------

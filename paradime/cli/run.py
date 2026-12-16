@@ -61,7 +61,7 @@ help_string: Final = (
 )
 
 
-@click.group(context_settings=dict(max_content_width=160))
+@click.group(hidden=True, context_settings=dict(max_content_width=160))
 def run() -> None:
     """
     Run predefined code runs to automate your workflows.
@@ -124,3 +124,19 @@ run.add_command(zapier_trigger)
 run.add_command(sftp_get)
 run.add_command(sftp_put)
 run.add_command(sftp_list_files)
+
+
+def integration_commands() -> click.Group:
+    integration = click.Group("integration", help="Run integration actions.")
+    tools: dict[str, click.Group] = {}
+    for name, command in run.commands.items():
+        if command.callback is None:
+            raise ValueError(name)
+        tool = command.callback.__module__.rsplit(".", 1)[-1].replace("_", "-")
+        if not name.startswith(tool + "-"):
+            raise ValueError(name)
+        if tool not in tools:
+            tools[tool] = click.Group(tool)
+            integration.add_command(tools[tool])
+        tools[tool].add_command(command, name.removeprefix(tool + "-"))
+    return integration

@@ -84,3 +84,15 @@ def _is_set(value: Any) -> bool:
     if isinstance(value, (list, tuple)) and len(value) == 0:
         return False
     return True
+
+
+class VerbGroup(click.Group):
+    def __init__(self, command: click.Command, verb: str):
+        super().__init__(name=command.name, help=command.help, commands={verb: command})
+        self.verb = verb
+        self.legacy_command = command
+
+    def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
+        if not args or args[0] not in (self.verb, "--help"):
+            args = [self.verb, *args]
+        return super().parse_args(ctx, args)

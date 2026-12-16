@@ -12,6 +12,7 @@ from paradime.cli.admin.setup_status import setup_status
 from paradime.cli.admin.usage import usage
 from paradime.cli.admin.users import users
 from paradime.cli.admin.workspaces import workspaces
+from paradime.cli.utils import VerbGroup
 
 
 @click.group()
@@ -31,8 +32,8 @@ admin.add_command(environments)
 admin.add_command(env_vars)
 admin.add_command(bolt)
 admin.add_command(jobs)
-admin.add_command(usage)
-admin.add_command(setup_status)
+admin.add_command(VerbGroup(usage, "show"))
+admin.add_command(VerbGroup(setup_status, "show"))
 admin.add_command(users)
 admin.add_command(integrations)
 admin.add_command(agent_integrations)
