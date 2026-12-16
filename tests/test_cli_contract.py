@@ -227,6 +227,7 @@ def test_integration_streams(monkeypatch, command, expected):
     result = invoke("run", command, *args)
     assert result.exit_code == 0, result.exception
     assert expected in result.stdout and not result.stderr
+    assert ("Power BI" if command=="power-bi-refresh" else "SFTP") in result.stdout
 
 
 def test_artifact_streams(tmp_path, monkeypatch):

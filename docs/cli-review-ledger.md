@@ -10,3 +10,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | 171 | safe-imports | Job files could shadow SDK imports | R6 | test_safe_return_path and R5 safe environment | Automatic | |
 | 2026-12-15 | 171 | discovery | Fixed paths and repeated probes exposed credentials | R5, R12 | handover, test_probe_cache_and_scrubbing and test_unsafe_permissions_skip_probe | Automatic | |
 | 2026-12-15 | 171 | result-streams | Legacy results migrated to stderr | R8 | output and separated integration, artifact and admin stream tests | Automatic | |
+| 2026-12-15 | 171 | integration-headers | New command rules could remove legacy stdout headers | R8 | output and test_integration_streams | Automatic | |

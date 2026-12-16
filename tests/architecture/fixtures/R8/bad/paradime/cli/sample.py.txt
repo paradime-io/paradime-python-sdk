@@ -4,3 +4,6 @@ if sys.stdout.isatty() and sys.stderr.isatty():
     print("Welcome")
 def info(message):
     err_console.print(message)
+console.header("new noise")
+def header(message):
+    err_console.print(message)

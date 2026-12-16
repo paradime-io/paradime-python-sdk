@@ -26,3 +26,4 @@ Each function receives the repository root. The parameterized test_real compares
 These checks cover Click registrations and option spellings, package declarations and recognizable Python calls. They cannot prove the meaning of a verb, the behavior of an indirect call, terminal output from libraries or the safety of a helper by its name. Test changed behavior directly with isolated credentials, fake executables, captured pipes and terminal runs. Compare old and new invocations including results and status. Verify 0600 on disk under a permissive umask.
 
 The baseline is empty. Remove matching findings as fixes land. Compare against the PR base in CI. Keep the alias table even after adding canonical routes.
+R8 checks the header helper and its callers. Existing integration handlers in the alias table retain headers on stdout. New commands must not add them.

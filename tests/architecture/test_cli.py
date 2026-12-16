@@ -39,7 +39,7 @@ def test_planted(rule):
         "R5": 6,
         "R12": 2,
         "R13": 3,
-        "R8": 4,
+        "R8": 6,
         "R10": 2,
         "R16": 2,
     }.get(rule, 1)
@@ -284,6 +284,7 @@ def conjuncts(node):
 
 
 def output(root):
+    legacy = json.loads((HERE / "aliases.json").read_text())
     errors = []
     for path, owner, name, node, guards in calls(root):
         if not path.startswith(("paradime/cli/", "paradime/version_check")):
@@ -296,7 +297,15 @@ def output(root):
             or "err=True" in text
             or name.startswith(("err_console.", "sys.stderr."))
         )
-        if printing and stderr and owner in ("info", "success", "warning", "debug"):
+        if name == "console.header" and not (
+            owner == "print_version"
+            or (
+                path.startswith("paradime/cli/integrations/")
+                and "run " + owner.replace("_", "-") in legacy
+            )
+        ):
+            errors.append(f"{path} {owner} {text}")
+        if printing and stderr and owner in ("header", "info", "success", "warning", "debug"):
             errors.append(f"{path} {owner} {text}")
         if printing and not stderr and owner == "error":
             errors.append(f"{path} {owner} {text}")
