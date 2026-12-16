@@ -13,7 +13,7 @@
 | R9 | Respect NO_COLOR even on a terminal. | Escape sequences can spoil captured output. | Checked | tests/architecture/test_cli.py::colour |
 | R10 | Create a fresh credentials file with exclusive mode 0600. | Changing permissions later exposes secrets briefly. | Checked | tests/architecture/test_cli.py::permissions |
 | R11 | Read SDK credentials only in paradime/client/paradime_cli_client.py. | One reader keeps environment precedence consistent. | Checked | tests/architecture/test_cli.py::reader |
-| R12 | Prefix SDK settings with PARADIME_ and keep each legacy pair together in the client. Read PATH only for absolute program candidates. | Existing jobs depend on both spellings. | Checked | tests/architecture/test_cli.py::environment |
+| R12 | Prefix SDK settings with PARADIME_ and keep each legacy pair together in the client. Use PARADIME_CLI_DEPTH as the sole handover marker. Read PATH only for absolute program candidates. | Existing jobs depend on both spellings. | Checked | tests/architecture/test_cli.py::environment |
 | R13 | Hide terminal tokens with getpass. Keep legacy piped answers, help and exit codes. New commands require terminal stdin and stderr to prompt and --yes for scripted destruction. | Scheduled commands cannot answer. | Checked | tests/architecture/test_cli.py::prompts |
 | R14 | Add no code comments in Python changes relative to origin/main. | Names and tests should explain new code. | Checked | tests/architecture/test_cli.py::comments |
 | R15 | Give each checked rule a test and each test a rule ID. Explain manual rules. | Unlinked rules drift. | Checked | tests/architecture/test_cli.py::rules |

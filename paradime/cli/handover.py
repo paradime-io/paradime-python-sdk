@@ -158,7 +158,7 @@ def launch(path: Path, args: list[str], env: dict[str, str]) -> None:
 
 
 def main() -> None:
-    depth = os.getenv("PARADIME_CLI_DEPTH") or os.getenv("PARADIME_ROUTER_DEPTH")
+    depth = os.getenv("PARADIME_CLI_DEPTH")
     if not depth:
         seen = set()
         for candidate in candidates():

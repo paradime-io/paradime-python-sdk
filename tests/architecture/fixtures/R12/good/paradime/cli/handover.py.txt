@@ -1,1 +1,2 @@
 os.getenv("PATH")
+os.getenv("PARADIME_CLI_DEPTH")

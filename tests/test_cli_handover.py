@@ -50,7 +50,6 @@ def test_module_and_depth_never_probe(tmp_path, environment):
     for env, module in [
         (environment, True),
         (dict(environment, PARADIME_CLI_DEPTH="1"), False),
-        (dict(environment, PARADIME_ROUTER_DEPTH="1"), False),
     ]:
         result = invoke(env, "--version", module=module)
         assert result.returncode == 0 and version("paradime-io") in result.stdout
@@ -214,3 +213,9 @@ def test_windows_launch_returns_child_status(monkeypatch, tmp_path, ctl):
         else:
             handover.main()
     assert status.value.code == 42
+
+
+def test_only_cli_depth_suppresses_handover(tmp_path, environment):
+    executable(tmp_path / "paradime")
+    result = invoke(dict(environment, PARADIME_ROUTER_DEPTH="1"), "--version")
+    assert result.returncode == 23

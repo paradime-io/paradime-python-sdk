@@ -37,7 +37,7 @@ def test_planted(rule):
     assert len(violations) == {
         "R3": 5,
         "R5": 7,
-        "R12": 2,
+        "R12": 3,
         "R13": 6,
         "R8": 7,
         "R7": 2,
@@ -435,6 +435,8 @@ def environment(root):
             pairs.discard(tuple(ast.literal_eval(node.args[0])))
     errors = [key for key, alias in pairs]
     for path, key in env_reads(root):
+        if key.endswith("_DEPTH") and key.startswith("PARADIME_") and key != "PARADIME_CLI_DEPTH":
+            errors.append(f"{path} {key}")
         if path == "paradime/cli/handover.py" and key in ("PATH", "SYSTEMROOT"):
             continue
         if path.startswith("paradime/cli/") or path in (
