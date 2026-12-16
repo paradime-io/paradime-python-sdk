@@ -1,3 +1,8 @@
 if sys.stdin.isatty() and sys.stderr.isatty():
     click.prompt("Key")
 prompts.confirm("Delete?")
+def secret_line():
+    if not sys.stdin.isatty():
+        return sys.stdin.readline()
+    if sys.stdin.isatty() and sys.stderr.isatty():
+        return getpass.getpass("Token")

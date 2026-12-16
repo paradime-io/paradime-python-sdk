@@ -38,7 +38,7 @@ def test_planted(rule):
         "R3": 5,
         "R5": 6,
         "R12": 2,
-        "R13": 4,
+        "R13": 5,
         "R8": 7,
         "R10": 2,
         "R16": 2,
@@ -452,6 +452,12 @@ def prompts(root):
         if not path.startswith("paradime/cli/"):
             continue
         if owner == "dinoai" and name == "click.UsageError" and "--message" in ast.unparse(node):
+            errors.append(path)
+        if (
+            owner in ("auth_login", "secret_line")
+            and name == "sys.stdin.readline"
+            and "not sys.stdin.isatty()" not in conditions(guards)
+        ):
             errors.append(path)
         if name == "confirmed":
             errors.append(path)

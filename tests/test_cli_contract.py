@@ -286,3 +286,12 @@ def test_base_help():
 def test_bare_help():
     result = invoke()
     assert result.exit_code == 0 and result.stdout == invoke("--help").stdout and not result.stderr
+
+
+def test_hidden_terminal_token(monkeypatch, terminal, tmp_path):
+    import getpass
+
+    monkeypatch.setattr(getpass, "getpass", lambda prompt: "prdm_wsp_hidden")
+    result = invoke("auth", "login", "--with-token", "--endpoint", "example")
+    assert result.exit_code == 0 and "prdm_wsp_hidden" not in result.output
+    assert "API_SECRET=prdm_wsp_hidden" in (tmp_path / ".paradime/credentials").read_text()

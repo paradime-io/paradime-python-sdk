@@ -1,4 +1,6 @@
+import getpass
 import sys
+import warnings
 
 import click
 
@@ -16,6 +18,21 @@ def auth() -> None:
     """Manage saved SDK credentials."""
 
 
+def secret_line(label: str) -> str:
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().strip()
+    if sys.stdin.isatty() and sys.stderr.isatty():
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            try:
+                return getpass.getpass(label).strip()
+            except getpass.GetPassWarning as exc:
+                raise click.ClickException(
+                    "Cannot hide terminal input. Pipe the token instead."
+                ) from exc
+    raise click.UsageError("Pipe --with-token input or use a terminal.")
+
+
 @auth.command(name="login")
 @click.option("--with-token", is_flag=True, help="Read a token or API secret from stdin.")
 @click.option("--endpoint", help="API endpoint.")
@@ -27,7 +44,7 @@ def auth_login(with_token: bool, endpoint: str | None, workspace: str | None, ye
     if path.exists() and not yes:
         prompts.confirm("Do you want to overwrite existing credentials?")
     if with_token:
-        secret = sys.stdin.readline().strip()
+        secret = secret_line("API token: ")
         if not secret:
             raise click.UsageError("--with-token requires a secret on stdin.")
     else:
@@ -51,7 +68,7 @@ def auth_login(with_token: bool, endpoint: str | None, workspace: str | None, ye
             )
     elif not secret.startswith("prdm_wsp_"):
         if with_token:
-            key = sys.stdin.readline().strip()
+            key = secret_line("API key: ")
             if not key:
                 raise click.UsageError(
                     "Pass the legacy API key on the second line of --with-token input."

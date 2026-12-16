@@ -6,3 +6,5 @@ def delete():
 def dinoai():
     if not message:
         raise click.UsageError("Pass --message")
+def auth_login():
+    secret = sys.stdin.readline()
