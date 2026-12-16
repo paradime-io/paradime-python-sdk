@@ -25,7 +25,7 @@ def get_cli_client_or_exit() -> Paradime:
         return get_cli_client()
     except ValueError as e:
         logger.error(e)
-        sys.exit(1)
+        sys.exit(credential_exit_code())
 
 
 def get_cli_client() -> Paradime:
@@ -96,6 +96,10 @@ def parse_env_input(content: str) -> Iterator[Binding]:
 
 def in_scoped_run() -> bool:
     return "PARADIME_RUN_TOKEN" in os.environ or "PARADIME_RUN_TOKEN_FILE" in os.environ
+
+
+def credential_exit_code() -> int:
+    return 4 if in_scoped_run() else 1
 
 
 def personal_credentials_enabled() -> bool:

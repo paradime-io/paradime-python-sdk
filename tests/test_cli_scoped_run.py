@@ -88,7 +88,7 @@ def test_scoped_missing_secret_explains_run_credentials(
     monkeypatch.setenv("PARADIME_RUN_TOKEN", token)
     monkeypatch.setenv("PARADIME_API_ENDPOINT", "https://example.test")
     result = CliRunner().invoke(cli, ["dinoai"], input="")
-    assert result.exit_code == 1
+    assert result.exit_code == 4
     assert "PARADIME_API_SECRET" in caplog.text
     assert "saved login is not used in a run-token environment" in caplog.text
     assert "paradime login" not in caplog.text
@@ -119,7 +119,7 @@ def test_run_token_file_blocks_personal_login(
 
     monkeypatch.setattr(client, "load_dotenv", forbidden)
     result = CliRunner().invoke(cli, ["dinoai"], input="")
-    assert result.exit_code == 1
+    assert result.exit_code == 4
     assert "PARADIME_API_SECRET" in caplog.text
     assert "saved login is not used in a run-token environment" in caplog.text
     assert "paradime login" not in caplog.text
@@ -127,3 +127,25 @@ def test_run_token_file_blocks_personal_login(
     assert not set(PERSONAL).intersection(os.environ)
     assert os.environ["PARADIME_RUN_TOKEN_FILE"] == path
     assert "PARADIME_RUN_TOKEN" not in os.environ
+
+
+@pytest.mark.parametrize("scope", [None, "PARADIME_RUN_TOKEN", "PARADIME_RUN_TOKEN_FILE"])
+@pytest.mark.parametrize(
+    "args", ["bolt run daily", "admin workspaces list", "catalog refresh", "auth status"]
+)
+def test_missing_credentials_exit(saved_credentials, monkeypatch, scope, args):
+    saved_credentials.unlink()
+    for key in ("PARADIME_API_ENDPOINT", "PARADIME_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    env = {scope: ""} if scope else {}
+    result = CliRunner().invoke(cli, args.split(), env=env)
+    assert result.exit_code == (4 if scope else 1), result.output
+
+
+def test_scoped_legacy_secret_without_key(saved_credentials, monkeypatch):
+    monkeypatch.setenv("PARADIME_RUN_TOKEN", "token")
+    monkeypatch.setenv("PARADIME_API_ENDPOINT", "https://example.test")
+    monkeypatch.setenv("PARADIME_API_SECRET", "legacy")
+    monkeypatch.delenv("PARADIME_API_KEY", raising=False)
+    assert CliRunner().invoke(cli, ["dinoai"]).exit_code == 4
+    assert CliRunner().invoke(cli, ["bolt", "run"]).exit_code == 2
