@@ -1,0 +1,17 @@
+import os
+import click
+
+@click.group(invoke_without_command=True)
+def cli():
+    pass
+
+@cli.command()
+def dinoai():
+    scoped = "PARADIME_RUN_TOKEN" in os.environ or "PARADIME_RUN_TOKEN_FILE" in os.environ
+    raise SystemExit(1)
+
+@cli.group()
+def auth():
+    pass
+
+auth.add_command(dinoai, "status")

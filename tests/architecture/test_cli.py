@@ -12,14 +12,20 @@ import tomllib
 from collections import Counter, defaultdict
 from functools import cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import click
 import pytest
+from click.testing import CliRunner
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 NAMES = "script dependencies grammar aliases handover module agent output colour permissions reader environment prompts comments rules ledger baseline".split()
 CHECKS = {f"R{i}": name for i, name in enumerate(NAMES, 1)}
 CHECKS["R19"] = "metadata_contract"
+CHECKS["R20"] = "json_defaults"
+CHECKS["R21"] = "credential_exits"
+CHECKS["R22"] = "interrupt_exits"
 
 
 @pytest.mark.parametrize("rule", CHECKS)
@@ -41,6 +47,7 @@ def test_planted(rule):
         "R3": 5,
         "R5": 14,
         "R19": 4,
+        "R21": 2,
         "R11": 14,
         "R12": 4,
         "R13": 9,
@@ -971,3 +978,60 @@ def test_R11_rejects_additional_returns(tmp_path, function, early_return):
     signature = f"def {function}():"
     target.write_text(source.read_text().replace(signature, f"{signature}\n    {early_return}"))
     assert f"{function} must have exactly one return" in reader(tmp_path)
+
+
+def json_defaults(root):
+    errors = []
+    with pytest.MonkeyPatch.context() as patch:
+        for path, command in commands(root).items():
+            for option in command.params:
+                if "--json" not in option.opts:
+                    continue
+                for value in (None, "json", "JSON", "json ", "1"):
+                    if value is None:
+                        patch.delenv("PARADIME_OUTPUT", raising=False)
+                    else:
+                        patch.setenv("PARADIME_OUTPUT", value)
+                    if option.get_default(click.Context(command)) is not (value == "json"):
+                        errors.append(f"{path} --json default for {value!r}")
+                        break
+    return errors
+
+
+def credential_exits(root):
+    cli = commands(root)[""]
+    errors = []
+    with TemporaryDirectory() as home, pytest.MonkeyPatch.context() as patch:
+        patch.setenv("HOME", home)
+        scopes = ("PARADIME_RUN_TOKEN", "PARADIME_RUN_TOKEN_FILE")
+        for key in (
+            *scopes,
+            "PARADIME_API_ENDPOINT",
+            "API_ENDPOINT",
+            "PARADIME_API_SECRET",
+            "API_SECRET",
+        ):
+            patch.delenv(key, raising=False)
+        for args in (["auth", "status"], ["dinoai"]):
+            for scope in (None, *scopes):
+                result = CliRunner().invoke(cli, args, env={scope: ""} if scope else {})
+                if result.exit_code != (4 if scope else 1):
+                    errors.append(f"{args} credential exit for {scope}")
+                    break
+    return errors
+
+
+def interrupt_exits(root):
+    tree = commands(root)
+
+    def interrupt():
+        raise KeyboardInterrupt
+
+    with TemporaryDirectory() as home, pytest.MonkeyPatch.context() as patch:
+        patch.setattr(tree["version"], "callback", interrupt)
+        for path in (None, "1", "/bin/paradime"):
+            env = {"HOME": home, "PARADIME_CLI": path, "PYTHON_DOTENV_DISABLED": "1"}
+            result = CliRunner().invoke(tree[""], ["version"], env=env)
+            if result.exit_code != (130 if path == "/bin/paradime" else 1):
+                return [f"incorrect interrupt status for {path!r}"]
+    return []

@@ -21,6 +21,9 @@
 | R17 | Remove resolved exceptions and never grow baseline.json or shrink aliases.json. | One fix must never buy permission for another violation. | Checked | tests/architecture/test_cli.py::baseline |
 | R18 | Review behavior, test order, commits and PR details before merging. | A passing source check cannot establish intent. | Manual | The checkout lacks the original failing run, PR state and customer schedules. |
 | R19 | Share __paradime-metadata and contract version 1.0 through paradime/cli/contract.py. Use the imported METADATA_COMMAND in both the Click early return and the shim discovery guard. Answer locally without credentials, network or handover. | Discovery must work offline and agree with the native CLI. | Checked | tests/architecture/test_cli.py::metadata_contract, tests/test_cli_metadata.py |
+| R20 | Default every --json flag on only for the exact value PARADIME_OUTPUT=json. Keep explicit flags working. | The front door consumes the global flag before dispatch. | Checked | tests/architecture/test_cli.py::json_defaults |
+| R21 | Use in_scoped_run() to exit 4 for missing SDK credentials in scoped runs. Keep exit 1 otherwise. | Callers distinguish authentication failures from command errors. | Checked | tests/architecture/test_cli.py::credential_exits |
+| R22 | Translate Ctrl+C to 130 when PARADIME_CLI contains an absolute executable path. Preserve direct SDK behavior, ordinary aborts and EOF. | Front door callers need to identify interrupted commands. | Checked | tests/architecture/test_cli.py::interrupt_exits |
 
 Each function receives the repository root. The parameterized test_real compares its findings with the exact baseline. test_planted requires a clean good tree and a failing bad tree for each ID. Fixture Python uses .py.txt so the package tools never import incomplete examples.
 

@@ -1,0 +1,19 @@
+import os
+import click
+
+class Group(click.Group):
+    def invoke(self, ctx):
+        try:
+            return super().invoke(ctx)
+        except KeyboardInterrupt:
+            if os.path.isabs(os.getenv("PARADIME_CLI", "")):
+                ctx.exit(1)
+            raise
+
+@click.group(cls=Group, invoke_without_command=True)
+def cli():
+    pass
+
+@cli.command()
+def version():
+    pass
