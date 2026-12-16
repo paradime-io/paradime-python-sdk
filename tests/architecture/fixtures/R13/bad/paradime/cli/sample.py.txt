@@ -1,1 +1,2 @@
 click.prompt("Key")
+click.confirm("Delete?")

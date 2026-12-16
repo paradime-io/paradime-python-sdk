@@ -1,3 +1,6 @@
 import click
 cli = click.Group()
 cli.add_command(click.Command("deploy"))
+run = click.Group("run")
+cli.add_command(run)
+run.add_command(click.Command("tool-refresh"))

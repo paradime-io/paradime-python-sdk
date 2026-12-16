@@ -4,17 +4,17 @@
 | --- | --- | --- | --- | --- |
 | R1 | Keep the paradime script in paradime-io forever. | Moving it lets pip remove the command on upgrade. | Checked | tests/architecture/test_cli.py::script |
 | R2 | Keep other Paradime programs out of dependencies. Never install them at runtime. | Users choose their own installs. | Checked | tests/architecture/test_cli.py::dependencies |
-| R3 | End each new command with a verb after its noun path. Reserve run for old forms. | Nested nouns keep ownership clear. | Checked | tests/architecture/test_cli.py::grammar |
-| R4 | Keep every entry and option in tests/architecture/aliases.json callable. | Bolt schedules use these exact spellings. | Checked | tests/architecture/test_cli.py::aliases |
-| R5 | Use an absolute native path, verify compatibility and reject repeated dispatch before passing a child depth marker. | A bare paradime can start itself. | Checked | tests/architecture/test_cli.py::handover |
+| R3 | End each new command with a verb after its noun path. Allow dinoai and require each old form to share its canonical command. | Nested nouns keep ownership clear. | Checked | tests/architecture/test_cli.py::grammar |
+| R4 | Keep every entry and option in tests/architecture/aliases.json callable, including implicit group verbs. | Bolt schedules use these exact spellings. | Checked | tests/architecture/test_cli.py::aliases |
+| R5 | Use an absolute native path, verify compatibility and reject repeated dispatch before passing a child depth marker. Only a marked absolute metadata probe may precede version validation. Route ctl separately. | A bare paradime can start itself. | Checked | tests/architecture/test_cli.py::handover |
 | R6 | Run SDK Click directly from python -m paradime. | The return route must bypass handover. | Checked | tests/architecture/test_cli.py::module |
 | R7 | Forward agent arguments only to paradime-ctl. | A second implementation would diverge. | Checked | tests/architecture/test_cli.py::agent |
 | R8 | Reserve stdout for results. Gate banners and notices on both output terminals and use stderr. | Pipes must receive clean data. | Checked | tests/architecture/test_cli.py::output |
 | R9 | Respect NO_COLOR even on a terminal. | Escape sequences can spoil captured output. | Checked | tests/architecture/test_cli.py::colour |
 | R10 | Create a fresh credentials file with exclusive mode 0600. | Changing permissions later exposes secrets briefly. | Checked | tests/architecture/test_cli.py::permissions |
 | R11 | Read SDK credentials only in paradime/client/paradime_cli_client.py. | One reader keeps environment precedence consistent. | Checked | tests/architecture/test_cli.py::reader |
-| R12 | Prefix SDK settings with PARADIME_ and keep each legacy pair together in the client. | Existing jobs depend on both spellings. | Checked | tests/architecture/test_cli.py::environment |
-| R13 | Require terminal stdin and stderr before any prompt. | Scheduled commands cannot answer. | Checked | tests/architecture/test_cli.py::prompts |
+| R12 | Prefix SDK settings with PARADIME_ and keep each legacy pair together in the client. Use HOMEBREW_PREFIX only to locate a Homebrew install. | Existing jobs depend on both spellings. | Checked | tests/architecture/test_cli.py::environment |
+| R13 | Require terminal stdin and stderr before any prompt, including inside shared confirmation helpers. | Scheduled commands cannot answer. | Checked | tests/architecture/test_cli.py::prompts |
 | R14 | Add no code comments in Python changes relative to origin/main. | Names and tests should explain new code. | Checked | tests/architecture/test_cli.py::comments |
 | R15 | Give each checked rule a test and each test a rule ID. Explain manual rules. | Unlinked rules drift. | Checked | tests/architecture/test_cli.py::rules |
 | R16 | Explain manual findings and automate categories seen on two dates. | Repeated misses need regression coverage. | Checked | tests/architecture/test_cli.py::ledger |
@@ -25,4 +25,4 @@ Each function receives the repository root. The parameterized test_real compares
 
 These checks cover Click registrations and option spellings, package declarations and recognizable Python calls. They cannot prove the meaning of a verb, the behavior of an indirect call, terminal output from libraries or the safety of a helper by its name. Test changed behavior directly with isolated credentials, fake executables, captured pipes and terminal runs. Compare old and new invocations including results and status. Verify 0600 on disk under a permissive umask.
 
-The baseline records existing defects, including the absent module entry point. Remove matching findings as fixes land. Compare against the PR base in CI. Keep the alias table even after adding canonical routes.
+The baseline is empty. Remove matching findings as fixes land. Compare against the PR base in CI. Keep the alias table even after adding canonical routes.

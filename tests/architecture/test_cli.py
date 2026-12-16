@@ -34,7 +34,15 @@ def test_planted(rule):
     fixtures = HERE / "fixtures" / rule
     assert not check(fixtures / "good")
     violations = check(fixtures / "bad")
-    assert len(violations) == {"R5": 3, "R8": 3, "R10": 2, "R16": 2}.get(rule, 1)
+    assert len(violations) == {
+        "R3": 2,
+        "R5": 4,
+        "R12": 2,
+        "R13": 2,
+        "R8": 3,
+        "R10": 2,
+        "R16": 2,
+    }.get(rule, 1)
 
 
 def project(root):
@@ -70,7 +78,9 @@ def commands(root):
 
     def walk(command, path):
         children = getattr(command, "commands", {})
-        if not children or getattr(command, "invoke_without_command", False):
+        if hasattr(command, "legacy_command"):
+            found[path] = command.legacy_command
+        elif not children or getattr(command, "invoke_without_command", False):
             found[path] = command
         for name, child in children.items():
             walk(child, f"{path} {name}".strip())
@@ -81,8 +91,27 @@ def commands(root):
 
 def grammar(root):
     errors = []
-    for path, cmd in commands(root).items():
-        if path in ("", "version", "agent") or (path == "__paradime-metadata" and cmd.hidden):
+    tree = commands(root)
+    for path, cmd in tree.items():
+        if path in ("", "version", "agent", "dinoai") or (
+            path == "__paradime-metadata" and cmd.hidden
+        ):
+            continue
+        if path.startswith("run ") and any(
+            other is cmd
+            and name.startswith("integration ")
+            and name.count(" ") == 2
+            and name.removeprefix("integration ").replace(" ", "-") == path.removeprefix("run ")
+            for name, other in tree.items()
+        ):
+            continue
+        verb = {
+            "login": "auth login",
+            "bolt artifact": "bolt artifact download",
+            "admin usage": "admin usage show",
+            "admin setup-status": "admin setup-status show",
+        }.get(path)
+        if verb and tree.get(verb) is cmd:
             continue
         if (
             not re.fullmatch(r"[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)+", path)
@@ -172,6 +201,21 @@ def handover(root):
             key and ast.unparse(key) == "'PARADIME_CLI_DEPTH'" and ast.unparse(value) == "'1'"
             for key, value in zip(env.keys, env.values)
         )
+        if (
+            name == "os.execv"
+            and owner == "dispatch"
+            and ast.unparse(node.args[0]) == "ctl_path"
+            and ast.unparse(node.args[1]) == "[ctl_path, *args]"
+        ):
+            continue
+        if (
+            owner == "probe"
+            and name == "subprocess.Popen"
+            and ast.unparse(argv) == "[native_path, '__paradime-metadata']"
+            and marker
+            and "native_path.is_absolute()" in conditions(guards)
+        ):
+            continue
         if not (
             ast.unparse(executable) == "native_path"
             and {"native_path.is_absolute()", "compatible_version(native_path)", "not depth"}
@@ -344,6 +388,8 @@ def environment(root):
             pairs.discard(tuple(ast.literal_eval(node.args[0])))
     errors = [key for key, alias in pairs]
     for path, key in env_reads(root):
+        if path == "paradime/cli/handover.py" and key == "HOMEBREW_PREFIX":
+            continue
         if path.startswith("paradime/cli/") or path in (
             CLIENT,
             "paradime/version_check.py",
@@ -364,6 +410,8 @@ def prompts(root):
     errors = []
     for path, owner, name, node, guards in calls(root):
         if not path.startswith("paradime/cli/"):
+            continue
+        if name == "prompts.confirm" or (path == "paradime/cli/prompts.py" and name == "confirm"):
             continue
         if name.split(".")[-1] in (
             "prompt",

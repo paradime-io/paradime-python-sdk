@@ -2,4 +2,7 @@ import click
 cli = click.Group()
 bolt = click.Group()
 cli.add_command(bolt,"bolt")
-bolt.add_command(click.Command("start",callback=lambda: None))
+bolt.add_command(click.Command("run",callback=lambda: None))
+artifact=click.Group("artifact")
+artifact.add_command(click.Command("download",callback=lambda:None))
+bolt.add_command(artifact)
