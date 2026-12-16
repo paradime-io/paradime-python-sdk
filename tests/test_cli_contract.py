@@ -6,7 +6,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-from click.testing import CliRunner
+from cli_runner import separate_streams
 
 from paradime import version_check
 from paradime.cli.cli import cli
@@ -30,7 +30,7 @@ def isolated(monkeypatch, tmp_path):
 
 
 def invoke(*args, **kwargs):
-    return CliRunner().invoke(cli, args, **kwargs)
+    return separate_streams().invoke(cli, args, **kwargs)
 
 
 def test_version_help_and_no_banner():
@@ -152,7 +152,7 @@ def test_update_gate(monkeypatch, key):
     monkeypatch.setenv("NO_COLOR", "1")
     if key:
         monkeypatch.setenv(key, "json" if key == "PARADIME_OUTPUT" else "1")
-    with CliRunner().isolation() as streams:
+    with separate_streams().isolation() as streams:
         monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
         monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
         version_check.check_for_new_version()

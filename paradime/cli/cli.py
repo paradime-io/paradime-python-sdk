@@ -12,7 +12,6 @@ from paradime.cli.dinoai import dinoai
 from paradime.cli.handover import agent
 from paradime.cli.login import auth, login
 from paradime.cli.run import integration_commands, run
-from paradime.cli.utils import json_requested
 from paradime.cli.version import version
 from paradime.client.paradime_cli_client import get_credentials_path, load_credentials
 from paradime.version import get_sdk_version
@@ -31,7 +30,7 @@ class SDKGroup(click.Group):
             raise
 
     def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
-        ctx.meta["json_output"] = "--json" in args or json_requested()
+        ctx.meta["json_output"] = "--json" in args
         return super().parse_args(ctx, args)
 
 

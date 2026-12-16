@@ -14,7 +14,9 @@ def json_requested() -> bool:
 def json_flag(
     name: str = "json_output", help_text: str = "Output results as JSON."
 ) -> Callable[[F], F]:
-    return click.option("--json", name, is_flag=True, default=json_requested, help=help_text)
+    return click.option(
+        "--json", name, is_flag=True, flag_value=True, default=json_requested, help=help_text
+    )
 
 
 class CommaSeparatedList(click.ParamType):
