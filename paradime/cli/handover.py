@@ -58,12 +58,19 @@ def private_primary_group(gid: int) -> bool:
         import pwd
 
         user = pwd.getpwuid(os.getuid())
-        if gid != user.pw_gid:
+        if user.pw_uid == 0 or gid != user.pw_gid:
             return False
         group = grp.getgrgid(gid)
-    except (ImportError, KeyError, OSError):
+        return (
+            group.gr_name == user.pw_name
+            and all(member == user.pw_name for member in group.gr_mem)
+            and not any(
+                account.pw_gid == gid and account.pw_uid != user.pw_uid
+                for account in pwd.getpwall()
+            )
+        )
+    except (ImportError, KeyError, OSError, RuntimeError, MemoryError):
         return False
-    return group.gr_name == user.pw_name and all(member == user.pw_name for member in group.gr_mem)
 
 
 def trusted(path: Path) -> bool:

@@ -355,7 +355,9 @@ def test_private_group_install_is_trusted(tmp_path, monkeypatch, members):
         target.chmod(0o775)
     gid = path.stat().st_gid
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setattr(pwd, "getpwuid", lambda uid: SimpleNamespace(pw_name="owner", pw_gid=gid))
+    me = SimpleNamespace(pw_name="owner", pw_uid=1001, pw_gid=gid)
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: me)
+    monkeypatch.setattr(pwd, "getpwall", lambda: [me])
     monkeypatch.setattr(
         grp, "getgrgid", lambda gid: SimpleNamespace(gr_name="owner", gr_mem=members)
     )
@@ -396,7 +398,51 @@ def test_unsafe_install_is_refused(tmp_path, monkeypatch, mode, primary, name, m
     monkeypatch.setattr(
         pwd,
         "getpwuid",
-        lambda uid: SimpleNamespace(pw_name="owner", pw_gid=gid if primary else gid + 1),
+        lambda uid: SimpleNamespace(
+            pw_name="owner", pw_uid=1001, pw_gid=gid if primary else gid + 1
+        ),
     )
     monkeypatch.setattr(grp, "getgrgid", lookup)
+    assert not handover.trusted(path)
+
+
+@pytest.mark.parametrize(
+    "reason", ["other-primary", "root", "missing-user", "lookup-error", "memory-error"]
+)
+def test_private_group_requires_exclusive_primary_gid(tmp_path, monkeypatch, reason):
+    import grp
+    import pwd
+    from types import SimpleNamespace
+
+    from paradime.cli import handover
+
+    path = tmp_path / "native"
+    path.touch()
+    path.chmod(0o775)
+    uid = 0 if reason == "root" else 1001
+    gid = 0 if reason == "root" else path.stat().st_gid
+    name = "root" if reason == "root" else "owner"
+    me = SimpleNamespace(pw_uid=uid, pw_gid=gid, pw_name=name)
+
+    def user_lookup(user_id):
+        if reason == "missing-user":
+            raise KeyError(user_id)
+        return me
+
+    def accounts():
+        if reason == "memory-error":
+            raise MemoryError
+        if reason == "lookup-error":
+            raise RuntimeError("unavailable")
+        return [
+            me,
+            SimpleNamespace(pw_uid=4242, pw_gid=gid if reason == "other-primary" else gid + 1),
+        ]
+
+    monkeypatch.setattr(pwd, "getpwuid", user_lookup)
+    monkeypatch.setattr(pwd, "getpwall", accounts)
+    monkeypatch.setattr(grp, "getgrgid", lambda group_id: SimpleNamespace(gr_name=name, gr_mem=[]))
+    if reason == "root":
+        monkeypatch.setattr(handover.os, "getuid", lambda: 0)
+        path = SimpleNamespace(stat=lambda: SimpleNamespace(st_uid=0, st_gid=0, st_mode=0o775))
     assert not handover.trusted(path)
