@@ -117,7 +117,7 @@ def test_ctl_override_path_and_missing(environment, tmp_path):
     assert result.returncode == 1 and not result.stdout
     assert (
         result.stderr.strip()
-        == "paradime-ctl ships with the Paradime ADE desktop app. Install the app, or set PARADIME_CTL to the path of a paradime-ctl binary."
+        == "paradime-ctl comes with the Paradime desktop app. Install the app, or set PARADIME_CTL to the path of a paradime-ctl binary."
     )
 
 
@@ -180,7 +180,7 @@ def test_local_ctl_is_ignored(environment, tmp_path, monkeypatch):
     executable(tmp_path / "paradime-ctl")
     monkeypatch.chdir(tmp_path)
     result = invoke(dict(environment, PATH=":.:"), "agent", "list")
-    assert result.returncode == 1 and "ships with" in result.stderr
+    assert result.returncode == 1 and "comes with" in result.stderr
 
 
 def test_windows_runs_sdk_without_native_discovery(monkeypatch, tmp_path, capsys):

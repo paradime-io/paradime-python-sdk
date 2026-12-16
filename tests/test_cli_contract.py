@@ -38,6 +38,7 @@ def test_version_help_and_no_banner():
     help_text = invoke("--help").stdout
     assert all(f"  {name} " in help_text for name in ("login", "version", "integration", "auth"))
     assert "  run " not in help_text
+    assert "Manage agent sessions (needs paradime-ctl)." in help_text
 
 
 def test_all_integration_handlers():

@@ -42,7 +42,7 @@ def test_planted(rule):
         "R12": 3,
         "R13": 8,
         "R8": 7,
-        "R7": 2,
+        "R7": 3,
         "R10": 3,
         "R16": 2,
     }.get(rule, 1)
@@ -308,6 +308,8 @@ def agent(root):
     for path, cmd in commands(root).items():
         if path.split(" ")[0] != "agent":
             continue
+        if cmd.help != "Manage agent sessions (needs paradime-ctl).":
+            errors.append("Explain agent sessions and the required program")
         body = ast.parse(inspect.getsource(cmd.callback)).body[0].body
         if (
             path != "agent"

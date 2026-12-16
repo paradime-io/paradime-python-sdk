@@ -21,7 +21,7 @@ METADATA_LIMIT = 65536
 PROBE_SECONDS = 1.0
 NEGATIVE_CACHE_SECONDS = 24 * 60 * 60
 CTL_HINT = (
-    "paradime-ctl ships with the Paradime ADE desktop app. Install the app, "
+    "paradime-ctl comes with the Paradime desktop app. Install the app, "
     "or set PARADIME_CTL to the path of a paradime-ctl binary."
 )
 
@@ -211,6 +211,6 @@ class ForwardCommand(click.Command):
         return []
 
 
-@click.command(cls=ForwardCommand, help="Forward commands to paradime-ctl.")
+@click.command(cls=ForwardCommand, help="Manage agent sessions (needs paradime-ctl).")
 def agent(args: tuple[str, ...]) -> None:
     return dispatch("paradime-ctl", args)

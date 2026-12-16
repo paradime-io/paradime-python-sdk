@@ -30,3 +30,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #170 | probe-recovery | Timeouts and failed launches suppressed later handovers | R5 | handover, test_slow_first_probe_recovers, test_transient_probe_result_is_not_cached and test_negative_cache_expires_after_one_day | Automatic | |
 | 2026-12-15 | #170 | windows-discovery | The SDK attempted an unsupported Windows handover | R5 | handover and test_windows_runs_sdk_without_native_discovery | Automatic | |
 | 2026-12-15 | #170 | windows-probes | Other Windows SDK executables were probed and required unused trust code | R5 | Windows candidate rejection fixture and test_windows_runs_sdk_without_native_discovery | Automatic | |
+| 2026-12-15 | #170 | agent-wording | Help described forwarding and installation guidance used an internal product name | R7 | agent, test_version_help_and_no_banner and test_ctl_override_path_and_missing | Automatic | |
