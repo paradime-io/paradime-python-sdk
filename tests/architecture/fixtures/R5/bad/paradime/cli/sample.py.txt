@@ -17,3 +17,12 @@ def launch(path,args,env):
 def probe(native_path):
     if native_path.is_absolute():
         subprocess.Popen([native_path,METADATA_COMMAND],env={"PARADIME_CLI_DEPTH":"1"})
+
+def check_metadata(path):
+    try:
+        return probe(path)
+    except OSError:
+        return False
+
+def compatible_version(path):
+    return cache.read_bytes()==b"yes"

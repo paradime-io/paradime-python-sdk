@@ -141,7 +141,8 @@ def test_safe_return_path(environment, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "response", ["print('invalid')", "time.sleep(10)", f"print({json.dumps(META)!r})"]
+    "response",
+    [f"print({json.dumps(dict(META, version='0.0.1'))!r})", f"print({json.dumps(META)!r})"],
 )
 def test_probe_cache_and_scrubbing(environment, tmp_path, response):
     marker = tmp_path / "record"
@@ -282,3 +283,54 @@ def test_handover_preserves_python_path_policy(environment, tmp_path, inherited)
     result = invoke(environment, "version")
     assert result.returncode == 0
     assert result.stdout.splitlines()[-1] == repr(inherited)
+
+
+def test_slow_first_probe_recovers(environment, tmp_path):
+    marker = tmp_path / "attempted"
+    executable(
+        tmp_path / "paradime",
+        f"if not os.path.exists({str(marker)!r}):\n        open({str(marker)!r},'w').close()\n        time.sleep(10)\n    print({json.dumps(META)!r})",
+    )
+    assert invoke(environment, "--version").returncode == 0
+    assert marker.exists()
+    assert invoke(environment, "--version").returncode == 23
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [OSError("cannot launch"), subprocess.TimeoutExpired("test", 1), b"", b"bad", b"{}", b"null"],
+)
+def test_transient_probe_result_is_not_cached(monkeypatch, tmp_path, failure):
+    from paradime.cli import handover
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    path = tmp_path / "native"
+    path.touch()
+    replies = iter([failure, json.dumps(META).encode()])
+
+    def probe(path):
+        value = next(replies)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    monkeypatch.setattr(handover, "probe", probe)
+    assert not handover.compatible_version(path)
+    assert handover.compatible_version(path)
+
+
+def test_negative_cache_expires_after_one_day(monkeypatch, tmp_path):
+    from paradime.cli import handover
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    path = tmp_path / "native"
+    path.touch()
+    replies = iter([dict(META, contract_version="2.0"), META])
+    monkeypatch.setattr(handover, "probe", lambda path: json.dumps(next(replies)).encode())
+    assert not handover.compatible_version(path)
+    (cached,) = (tmp_path / ".paradime/cache/native").iterdir()
+    stamp = cached.stat().st_mtime
+    monkeypatch.setattr(handover.time, "time", lambda: stamp + 86399)
+    assert not handover.compatible_version(path)
+    monkeypatch.setattr(handover.time, "time", lambda: stamp + 86400)
+    assert handover.compatible_version(path)

@@ -37,7 +37,7 @@ def test_planted(rule):
     violations = check(fixtures / "bad")
     assert len(violations) == {
         "R3": 5,
-        "R5": 8,
+        "R5": 10,
         "R19": 4,
         "R12": 3,
         "R13": 8,
@@ -187,8 +187,28 @@ def calls(root):
             yield path, owner, ast.unparse(node.func), node, guards
 
 
-def handover(root):
+def probe_cache_errors(root):
+    source = root / "paradime/cli" / ("handover.py" if root == ROOT else "sample.py.txt")
     errors = []
+    for function in ast.parse(source.read_text()).body:
+        if not isinstance(function, ast.FunctionDef):
+            continue
+        if function.name == "compatible_version":
+            tests = [ast.unparse(n.test) for n in ast.walk(function) if isinstance(n, ast.If)]
+            if not any("time.time()" in test and "st_mtime" in test for test in tests):
+                errors.append("Unbounded negative probe cache")
+        if function.name == "check_metadata":
+            for handler in (n for n in ast.walk(function) if isinstance(n, ast.ExceptHandler)):
+                if any(
+                    isinstance(n, ast.Return) and ast.unparse(n) == "return False"
+                    for n in ast.walk(handler)
+                ):
+                    errors.append("Probe error classified as incompatible")
+    return errors
+
+
+def handover(root):
+    errors = probe_cache_errors(root)
     for path, owner, name, node, guards in calls(root):
         if not re.fullmatch(
             r"launch|(?:subprocess\.)?(?:run|call|check_call|check_output|Popen)|(?:os\.)?(?:system|exec\w+|spawn\w+)",

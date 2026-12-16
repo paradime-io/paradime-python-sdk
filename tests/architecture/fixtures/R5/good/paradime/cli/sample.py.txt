@@ -11,3 +11,14 @@ def launch(path,args,env):
     if WINDOWS:
         raise SystemExit(subprocess.run([path,*args],env=env).returncode)
     os.execve(path,[str(path),*args],env)
+
+def check_metadata(path):
+    try:
+        return probe(path)
+    except OSError:
+        return None
+
+def compatible_version(path):
+    if cache.read_bytes()==b"incompatible" and time.time()-cache.stat().st_mtime<86400:
+        return False
+    return check_metadata(path)

@@ -27,3 +27,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #170 | dinoai-input | An empty pipe skipped credential checks and redirected stderr disabled prompts | R13 | prompts and DinoAI CLI contract tests | Automatic | |
 | 2026-12-15 | #170 | credentials-target | Login replaced symlinks and failed on bind mounts | R10 | permissions, test_legacy_login_preserves_symlink and test_legacy_login_bound_file | Automatic | |
 | 2026-12-15 | #170 | safe-path-leak | Handover exported an interpreter setting to all descendants | R5 | handover and test_handover_preserves_python_path_policy | Automatic | |
+| 2026-12-15 | #170 | probe-recovery | Timeouts and failed launches suppressed later handovers | R5 | handover, test_slow_first_probe_recovers, test_transient_probe_result_is_not_cached and test_negative_cache_expires_after_one_day | Automatic | |

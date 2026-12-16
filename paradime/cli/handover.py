@@ -20,6 +20,7 @@ WINDOWS = sys.platform == "win32"
 MINIMUM_VERSION = Version("0.1.0")
 METADATA_LIMIT = 65536
 PROBE_SECONDS = 1.0
+NEGATIVE_CACHE_SECONDS = 24 * 60 * 60
 CTL_HINT = (
     "paradime-ctl ships with the Paradime ADE desktop app. Install the app, "
     "or set PARADIME_CTL to the path of a paradime-ctl binary."
@@ -121,34 +122,45 @@ def compatible_version(native_path: Path) -> bool:
     cache = Path.home() / ".paradime" / "cache" / "native" / digest
     try:
         cached = cache.read_bytes()
-        if cached in (b"yes", b"no"):
-            return cached == b"yes"
+        if cached == b"yes":
+            return True
+        if (
+            cached == b"incompatible"
+            and 0 <= time.time() - cache.stat().st_mtime < NEGATIVE_CACHE_SECONDS
+        ):
+            return False
     except OSError:
         pass
     compatible = check_metadata(native_path)
+    if compatible is None:
+        return False
     try:
         cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=cache.parent, delete=False) as stream:
-            stream.write(b"yes" if compatible else b"no")
+            stream.write(b"yes" if compatible else b"incompatible")
         os.replace(stream.name, cache)
     except OSError:
         pass
     return compatible
 
 
-def check_metadata(native_path: Path) -> bool:
+def check_metadata(native_path: Path) -> bool | None:
     try:
         metadata = json.loads(probe(native_path))
-        return (
-            isinstance(metadata, dict)
-            and metadata.get("program") == "paradime"
-            and isinstance(metadata.get("contract_version"), str)
-            and Version(metadata["contract_version"]).major == Version(CONTRACT_VERSION).major
-            and isinstance(metadata.get("version"), str)
-            and Version(metadata["version"]) >= MINIMUM_VERSION
-        )
+        if not isinstance(metadata, dict) or not all(
+            isinstance(metadata.get(key), str) and metadata[key]
+            for key in ("program", "contract_version", "version")
+        ):
+            return None
+        contract = Version(metadata["contract_version"])
+        version = Version(metadata["version"])
     except (ValueError, OSError, subprocess.TimeoutExpired, RecursionError):
-        return False
+        return None
+    return (
+        metadata["program"] == "paradime"
+        and contract.major == Version(CONTRACT_VERSION).major
+        and version >= MINIMUM_VERSION
+    )
 
 
 def launch(path: Path, args: list[str], env: dict[str, str]) -> None:
