@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 from importlib.metadata import version
 from pathlib import Path
 
@@ -9,6 +10,15 @@ import pytest
 SCRIPT = Path(sys.executable).with_name("paradime")
 META = {"program": "paradime", "contract_version": "1.0", "version": "0.1.0"}
 ARGS = ["bolt", "run", "two words", "--", "--json"]
+
+
+@pytest.fixture
+def tmp_path():
+    """Native discovery rejects shared temporary directories, including sticky /tmp."""
+    base = Path.home() / "tmp"
+    base.mkdir(mode=0o700, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=base) as directory:
+        yield Path(directory)
 
 
 @pytest.fixture
@@ -403,7 +413,7 @@ def test_unsafe_install_is_refused(tmp_path, monkeypatch, mode, primary, name, m
         ),
     )
     monkeypatch.setattr(grp, "getgrgid", lookup)
-    assert not handover.trusted(path)
+    assert not handover.trusted_entry(path)
 
 
 @pytest.mark.parametrize(
@@ -445,4 +455,25 @@ def test_private_group_requires_exclusive_primary_gid(tmp_path, monkeypatch, rea
     if reason == "root":
         monkeypatch.setattr(handover.os, "getuid", lambda: 0)
         path = SimpleNamespace(stat=lambda: SimpleNamespace(st_uid=0, st_gid=0, st_mode=0o775))
-    assert not handover.trusted(path)
+    assert not handover.trusted_entry(path)
+
+
+@pytest.mark.parametrize("mode", [0o777, 0o1777])
+def test_untrusted_grandparent_prevents_handover(tmp_path, environment, mode):
+    top = tmp_path / "top"
+    path = top / "bin" / "paradime"
+    marker = tmp_path / "probed"
+    environment["PARADIME_NATIVE"] = executable(path, f"open({str(marker)!r},'w').close()")
+    path.parent.chmod(0o755)
+    top.chmod(mode)
+    result = invoke(environment, "--version")
+    assert result.returncode == 0 and version("paradime-io") in result.stdout
+    assert not marker.exists()
+
+
+def test_cached_binary_loses_trust_when_ancestor_changes(tmp_path, environment):
+    path = tmp_path / "top" / "nested" / "bin" / "paradime"
+    environment["PARADIME_NATIVE"] = executable(path)
+    assert invoke(environment, "--version").returncode == 23
+    (tmp_path / "top").chmod(0o777)
+    assert invoke(environment, "--version").returncode == 0

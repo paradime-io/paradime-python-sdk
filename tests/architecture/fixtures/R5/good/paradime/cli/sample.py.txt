@@ -26,7 +26,7 @@ def main():
     if not WINDOWS:
         candidates()
 
-def trusted(path):
+def trusted_entry(path):
     details = path.stat()
     if details.st_uid not in (0, os.getuid()) or details.st_mode & stat.S_IWOTH:
         return False

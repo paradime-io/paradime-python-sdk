@@ -195,7 +195,7 @@ def handover_source_errors(root):
     for function in ast.parse(source.read_text()).body:
         if not isinstance(function, ast.FunctionDef):
             continue
-        if function.name == "trusted":
+        if function.name == "trusted_entry":
             names = {
                 ast.unparse(n)
                 for n in ast.walk(function)
