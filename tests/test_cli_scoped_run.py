@@ -149,3 +149,24 @@ def test_scoped_legacy_secret_without_key(saved_credentials, monkeypatch):
     monkeypatch.delenv("PARADIME_API_KEY", raising=False)
     assert CliRunner().invoke(cli, ["dinoai"]).exit_code == 4
     assert CliRunner().invoke(cli, ["bolt", "run"]).exit_code == 2
+
+
+@pytest.mark.parametrize("scope", [None, "PARADIME_RUN_TOKEN", "PARADIME_RUN_TOKEN_FILE"])
+@pytest.mark.parametrize("status", [401, 403, 500])
+@pytest.mark.parametrize("command", ["bolt run daily", "catalog refresh", "admin workspaces list"])
+def test_rejected_credentials(saved_credentials, monkeypatch, caplog, scope, status, command):
+    import requests
+
+    saved_credentials.unlink()
+    monkeypatch.setenv("PARADIME_API_ENDPOINT", "https://example.test")
+    monkeypatch.setenv("PARADIME_API_SECRET", "prdm_wsp_test")
+    response = requests.Response()
+    response.status_code = status
+    response._content = b'{"errors":[{"message":"refused"}]}'
+    monkeypatch.setattr(requests, "post", lambda **kwargs: response)
+    result = CliRunner().invoke(cli, command.split(), env={scope: "token"} if scope else {})
+    rejected = scope is not None and status in (401, 403)
+    assert result.exit_code == (4 if rejected else 1), result.output
+    assert ("saved login is not used in a run-token environment" in caplog.text) == rejected
+    if rejected:
+        assert "refused" not in result.output + caplog.text
