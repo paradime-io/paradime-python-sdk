@@ -26,3 +26,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #172 | review-turn | The guide left the timing of review unclear. | R18 | Root guide under Before pushing | Manual | The review queue and the transition from draft to ready are outside the checkout. |
 | 2026-12-15 | #170 | dinoai-input | An empty pipe skipped credential checks and redirected stderr disabled prompts | R13 | prompts and DinoAI CLI contract tests | Automatic | |
 | 2026-12-15 | #170 | credentials-target | Login replaced symlinks and failed on bind mounts | R10 | permissions, test_legacy_login_preserves_symlink and test_legacy_login_bound_file | Automatic | |
+| 2026-12-15 | #170 | safe-path-leak | Handover exported an interpreter setting to all descendants | R5 | handover and test_handover_preserves_python_path_policy | Automatic | |

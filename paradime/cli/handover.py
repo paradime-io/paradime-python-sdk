@@ -194,7 +194,6 @@ def main() -> None:
                         {
                             **os.environ,
                             "PARADIME_SDK_PYTHON": sys.executable,
-                            "PYTHONSAFEPATH": "1",
                             "PARADIME_CLI_DEPTH": "1",
                         },
                     )

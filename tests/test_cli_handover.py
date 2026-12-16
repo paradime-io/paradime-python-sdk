@@ -268,3 +268,17 @@ def test_untrusted_owner_never_probed(tmp_path, environment, monkeypatch, folder
     monkeypatch.setattr(Path, "stat", stat)
     monkeypatch.setattr(handover, "probe", lambda path: pytest.fail("unsafe probe"))
     assert not handover.compatible_version(path)
+
+
+@pytest.mark.parametrize("inherited", [None, "caller"])
+def test_handover_preserves_python_path_policy(environment, tmp_path, inherited):
+    path = tmp_path / "paradime"
+    executable(path)
+    path.write_text(
+        path.read_text().replace("sys.exit(23)", "print(repr(os.getenv('PYTHONSAFEPATH')))")
+    )
+    if inherited is not None:
+        environment["PYTHONSAFEPATH"] = inherited
+    result = invoke(environment, "version")
+    assert result.returncode == 0
+    assert result.stdout.splitlines()[-1] == repr(inherited)

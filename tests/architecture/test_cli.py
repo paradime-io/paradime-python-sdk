@@ -252,7 +252,7 @@ def handover(root):
             ast.unparse(executable) == "native_path"
             and {"native_path.is_absolute()", "compatible_version(native_path)", "not depth"}
             <= conditions(guards)
-            and "'PYTHONSAFEPATH': '1'" in text
+            and "PYTHONSAFEPATH" not in text
             and marker
         ):
             errors.append(f"{path} {text}")
