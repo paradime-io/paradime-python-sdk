@@ -39,7 +39,8 @@ def test_planted(rule):
         "R3": 5,
         "R5": 11,
         "R19": 4,
-        "R12": 3,
+        "R11": 3,
+        "R12": 4,
         "R13": 9,
         "R8": 7,
         "R7": 4,
@@ -459,14 +460,14 @@ def reader(root):
         if path != CLIENT and key.removeprefix("PARADIME_") in KEYS
     ]
     for path, owner, name, node, guards in calls(root):
+        if name.split(".")[-1] in ("load_dotenv", "dotenv_values"):
+            if path != CLIENT or "personal_credentials_enabled()" not in conditions(guards):
+                errors.append(f"{path} {name} must guard personal credentials")
+            continue
         if path != CLIENT and (
-            name in ("load_dotenv", "dotenv_values")
-            or (
-                "credential" in ast.unparse(node).lower()
-                and name.split(".")[-1]
-                in ("read_text", "read_bytes", "open", "load_dotenv", "dotenv_values")
-                and "O_CREAT" not in ast.unparse(node)
-            )
+            "credential" in ast.unparse(node).lower()
+            and name.split(".")[-1] in ("read_text", "read_bytes", "open")
+            and "O_CREAT" not in ast.unparse(node)
         ):
             errors.append(f"{path} {ast.unparse(node)}")
     return errors
@@ -485,6 +486,8 @@ def environment(root):
     for path, key in env_reads(root):
         if key.endswith("_DEPTH") and key.startswith("PARADIME_") and key != "PARADIME_CLI_DEPTH":
             errors.append(f"{path} {key}")
+        if path == CLIENT and key == "PYTHON_DOTENV_DISABLED":
+            continue
         if path == "paradime/cli/handover.py" and key == "PATH":
             continue
         if path.startswith("paradime/cli/") or path in (

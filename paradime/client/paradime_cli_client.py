@@ -81,19 +81,33 @@ def get_optional_env_var_from_aliases(
     return None
 
 
+def personal_credentials_enabled() -> bool:
+    disabled = os.getenv("PYTHON_DOTENV_DISABLED", "").strip().casefold()
+    return "PARADIME_RUN_TOKEN" not in os.environ and disabled not in {
+        "1",
+        "true",
+        "t",
+        "yes",
+        "y",
+        "on",
+    }
+
+
 def load_credentials(path: Path) -> None:
-    if path.is_file():
+    if personal_credentials_enabled() and path.is_file():
         load_dotenv(dotenv_path=path)
 
 
 def saved_login_exists() -> bool:
-    path = get_credentials_path()
-    if not path.is_file():
-        return False
-    values = dotenv_values(path, interpolate=False)
-    return all(
-        values.get(key) or values.get("PARADIME_" + key) for key in ("API_SECRET", "API_ENDPOINT")
-    )
+    if personal_credentials_enabled():
+        path = get_credentials_path()
+        if path.is_file():
+            values = dotenv_values(path, interpolate=False)
+            return all(
+                values.get(key) or values.get("PARADIME_" + key)
+                for key in ("API_SECRET", "API_ENDPOINT")
+            )
+    return False
 
 
 def save_credentials(path: Path, values: dict[str, str]) -> None:

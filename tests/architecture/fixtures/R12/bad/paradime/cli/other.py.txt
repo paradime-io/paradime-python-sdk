@@ -1,2 +1,3 @@
 os.getenv("PATH")
 os.getenv("PARADIME_ROUTER_DEPTH")
+os.getenv("PYTHON_DOTENV_DISABLED")
