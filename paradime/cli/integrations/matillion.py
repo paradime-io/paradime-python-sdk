@@ -6,7 +6,7 @@ from typing import List
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST, env_click_option
+from paradime.cli.utils import COMMA_LIST, env_click_option, json_flag
 from paradime.core.scripts.matillion import (
     list_matillion_pipelines,
     list_matillion_projects,
@@ -59,7 +59,7 @@ from paradime.core.scripts.matillion import (
     help="Maximum time to wait in minutes.\n\n [env: MATILLION_PIPELINE_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def matillion_pipeline(
     base_url: str,
     client_id: str,
@@ -139,7 +139,7 @@ def matillion_pipeline(
     help="The Matillion environment name to filter pipelines by",
     required=True,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def matillion_list_pipelines(
     base_url: str,
     client_id: str,
@@ -182,7 +182,7 @@ def matillion_list_pipelines(
     "MATILLION_CLIENT_SECRET",
     help="Your Matillion OAuth client secret. Generate this in your Matillion account settings.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def matillion_list_projects(
     base_url: str,
     client_id: str,

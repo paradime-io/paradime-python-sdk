@@ -6,7 +6,7 @@ from typing import Optional
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import env_click_option
+from paradime.cli.utils import env_click_option, json_flag
 from paradime.core.scripts.datahub import push_artifacts_to_datahub
 
 
@@ -85,7 +85,7 @@ from paradime.core.scripts.datahub import push_artifacts_to_datahub
     help="The directory where the paradime resources are stored.",
     required=False,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def datahub_artifacts_push(
     datahub_server: str,
     datahub_token: Optional[str],

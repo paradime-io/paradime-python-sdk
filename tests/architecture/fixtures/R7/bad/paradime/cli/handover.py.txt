@@ -1,0 +1,6 @@
+def dispatch(program):
+    return shutil.which(program)
+
+def dispatch(program):
+    if override is not None and not Path(override).is_absolute():
+        raise click.ClickException("absolute path required")

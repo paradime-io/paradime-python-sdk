@@ -1,0 +1,5 @@
+get_env_var_from_aliases(["PARADIME_API_ENDPOINT", "API_ENDPOINT"])
+get_env_var_from_aliases(["PARADIME_API_KEY", "API_KEY"])
+get_env_var_from_aliases(["PARADIME_API_SECRET", "API_SECRET"])
+get_env_var_from_aliases(["PARADIME_WORKSPACE_UID", "WORKSPACE_UID"])
+os.getenv("PYTHON_DOTENV_DISABLED")

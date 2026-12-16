@@ -6,7 +6,7 @@ from typing import List, Optional
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST, env_click_option
+from paradime.cli.utils import COMMA_LIST, env_click_option, json_flag
 from paradime.core.scripts.aws_glue import (
     list_glue_jobs,
     list_glue_workflows,
@@ -59,7 +59,7 @@ from paradime.core.scripts.aws_glue import (
     help="Maximum time to wait in minutes.\n\n [env: AWS_GLUE_TRIGGER_WORKFLOWS_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def aws_glue_trigger_workflows(
     aws_access_key_id: Optional[str],  # noqa: ARG001
     aws_secret_access_key: Optional[str],  # noqa: ARG001
@@ -144,7 +144,7 @@ def aws_glue_trigger_workflows(
     help="AWS region name (e.g., us-east-1, us-west-2). Defaults to default region from AWS config.",
     required=False,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def aws_glue_list_workflows(
     aws_access_key_id: Optional[str],  # noqa: ARG001
     aws_secret_access_key: Optional[str],  # noqa: ARG001
@@ -223,7 +223,7 @@ def aws_glue_list_workflows(
     help="Maximum time to wait in minutes.\n\n [env: AWS_GLUE_TRIGGER_JOBS_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def aws_glue_trigger_jobs(
     aws_access_key_id: Optional[str],  # noqa: ARG001
     aws_secret_access_key: Optional[str],  # noqa: ARG001
@@ -308,7 +308,7 @@ def aws_glue_trigger_jobs(
     help="AWS region name (e.g., us-east-1, us-west-2). Defaults to default region from AWS config.",
     required=False,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def aws_glue_list_jobs(
     aws_access_key_id: Optional[str],  # noqa: ARG001
     aws_secret_access_key: Optional[str],  # noqa: ARG001

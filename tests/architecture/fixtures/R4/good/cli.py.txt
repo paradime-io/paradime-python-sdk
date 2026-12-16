@@ -1,0 +1,9 @@
+import click
+cli = click.Group()
+bolt = click.Group()
+cli.add_command(bolt,"bolt")
+bolt.add_command(click.Command("run",callback=lambda: None))
+artifact=click.Group("artifact")
+artifact.legacy_command=click.Command("download",hidden=True,callback=lambda:None)
+artifact.add_command(artifact.legacy_command)
+bolt.add_command(artifact)

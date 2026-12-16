@@ -1,0 +1,7 @@
+os.getenv("PARADIME_API_SECRET")
+from dotenv import load_dotenv as read
+import dotenv.main
+dotenv.main.DotEnv(path)
+os.environ.get("PARADIME_RUN_TOKEN_FILE")
+os.environ["PARADIME_RUN_TOKEN"]
+os.getenv("PARADIME_RUN_TOKEN_EXTRA")

@@ -6,7 +6,7 @@ from typing import List, Optional
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST, env_click_option
+from paradime.cli.utils import COMMA_LIST, env_click_option, json_flag
 from paradime.core.scripts.airflow import list_airflow_dags, trigger_airflow_dags
 
 
@@ -81,7 +81,7 @@ from paradime.core.scripts.airflow import list_airflow_dags, trigger_airflow_dag
     help="Display task logs during execution. Only used with --wait.",
     default=True,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def airflow_trigger(
     base_url: str,
     username: Optional[str],
@@ -196,7 +196,7 @@ def airflow_trigger(
     help="Only show active (non-paused) DAGs",
     default=True,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def airflow_list_dags(
     base_url: str,
     username: Optional[str],

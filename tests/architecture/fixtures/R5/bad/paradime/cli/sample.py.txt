@@ -1,0 +1,40 @@
+subprocess.run(["paradime", *args])
+subprocess.run([native_path, *args], env={"PARADIME_CLI_DEPTH":"1"})
+if native_path.is_absolute() and compatible_version(native_path) and not depth:
+    subprocess.run([native_path, *args])
+def probe(native_path):
+    subprocess.Popen([native_path,METADATA_COMMAND])
+if native_path.is_absolute() and compatible_version(native_path) and not depth:
+    subprocess.run([native_path, *args],env={"PARADIME_CLI_DEPTH":"1","PYTHONSAFEPATH":"1"})
+def probe(native_path):
+    if native_path.is_absolute():
+        subprocess.Popen([native_path,METADATA_COMMAND],env={**os.environ,"PARADIME_CLI_DEPTH":"1"})
+
+def launch(path,args,env):
+    if WINDOWS:
+        os.execve(path,[str(path),*args],env)
+
+def probe(native_path):
+    if native_path.is_absolute():
+        subprocess.Popen([native_path,METADATA_COMMAND],env={"PARADIME_CLI_DEPTH":"1"})
+
+def check_metadata(path):
+    try:
+        return probe(path)
+    except OSError:
+        return False
+
+def compatible_version(path):
+    return cache.read_bytes()==b"yes"
+def main():
+    candidates()
+
+def trusted_entry(path):
+    details = path.stat()
+    return details.st_uid in (0, os.getuid()) and not details.st_mode & 0o022
+
+def private_primary_group(gid):
+    return group.gr_name == user.pw_name
+
+def trusted(path):
+    return trusted_entry(path) and trusted_entry(path.parent)

@@ -1,6 +1,22 @@
-from typing import Any, Callable, List, Optional
+import os
+from copy import copy
+from typing import Any, Callable, List, Optional, TypeVar
 
 import click
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def json_requested() -> bool:
+    return os.getenv("PARADIME_OUTPUT") == "json"
+
+
+def json_flag(
+    name: str = "json_output", help_text: str = "Output results as JSON."
+) -> Callable[[F], F]:
+    return click.option(
+        "--json", name, is_flag=True, flag_value=True, default=json_requested, help=help_text
+    )
 
 
 class CommaSeparatedList(click.ParamType):
@@ -84,3 +100,22 @@ def _is_set(value: Any) -> bool:
     if isinstance(value, (list, tuple)) and len(value) == 0:
         return False
     return True
+
+
+class VerbGroup(click.Group):
+    def __init__(self, command: click.Command, verb: str):
+        super().__init__(name=command.name, help=command.help, commands={verb: command})
+        self.legacy_command = copy(command)
+        self.legacy_command.hidden = True
+
+
+class CompatibilityGroup(click.Group):
+    def resolve_command(
+        self, ctx: click.Context, args: list[str]
+    ) -> tuple[str | None, click.Command | None, list[str]]:
+        name, command, remaining = super().resolve_command(ctx, args)
+        if isinstance(command, VerbGroup) and (
+            not remaining or remaining[0] not in command.commands
+        ):
+            command = command.legacy_command
+        return name, command, remaining

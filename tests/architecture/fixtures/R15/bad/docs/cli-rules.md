@@ -1,0 +1,23 @@
+| ID | Rule | Why | Mode | Check or manual reason |
+| --- | --- | --- | --- | --- |
+| R1 | Keep the paradime script in paradime-io forever. | Moving it lets pip remove the command on upgrade. | Checked | tests/architecture/test_cli.py::script |
+| R2 | Keep other Paradime programs out of dependencies. Never install them at runtime. | Users choose their own installs. | Checked | tests/architecture/test_cli.py::dependencies |
+| R3 | End each new command with a verb after its noun path. Reserve run for old forms. | Nested nouns keep ownership clear. | Checked | tests/architecture/test_cli.py::grammar |
+| R4 | Keep every entry and option in tests/architecture/aliases.json callable. | Bolt schedules use these exact spellings. | Checked | tests/architecture/test_cli.py::aliases |
+| R5 | Use an absolute native path, verify compatibility and reject repeated dispatch before passing a child depth marker. | A bare paradime can start itself. | Checked | tests/architecture/test_cli.py::handover |
+| R6 | Run SDK Click directly from python -m paradime. | The return route must bypass handover. | Checked | tests/architecture/test_cli.py::module |
+| R7 | Forward agent arguments only to paradime-ctl. | A second implementation would diverge. | Checked | tests/architecture/test_cli.py::unknown |
+| R8 | Reserve stdout for results. Gate banners and notices on both output terminals and use stderr. | Pipes must receive clean data. | Checked | tests/architecture/test_cli.py::output |
+| R9 | Respect NO_COLOR even on a terminal. | Escape sequences can spoil captured output. | Checked | tests/architecture/test_cli.py::colour |
+| R10 | Create a fresh credentials file with exclusive mode 0600. | Changing permissions later exposes secrets briefly. | Checked | tests/architecture/test_cli.py::permissions |
+| R11 | Read SDK credentials only in paradime/client/paradime_cli_client.py. | One reader keeps environment precedence consistent. | Checked | tests/architecture/test_cli.py::reader |
+| R12 | Prefix SDK settings with PARADIME_ and keep each legacy pair together in the client. | Existing jobs depend on both spellings. | Checked | tests/architecture/test_cli.py::environment |
+| R13 | Require terminal stdin and stderr before any prompt. | Scheduled commands cannot answer. | Checked | tests/architecture/test_cli.py::prompts |
+| R14 | Add no code comments in Python changes relative to origin/main. | Names and tests should explain new code. | Checked | tests/architecture/test_cli.py::comments |
+| R15 | Give each checked rule a test and each test a rule ID. Explain manual rules. | Unlinked rules drift. | Checked | tests/architecture/test_cli.py::rules |
+| R16 | Explain manual findings and automate categories seen on two dates. | Repeated misses need regression coverage. | Checked | tests/architecture/test_cli.py::ledger |
+| R17 | Remove resolved exceptions and never grow baseline.json or shrink aliases.json. | One fix must never buy permission for another violation. | Checked | tests/architecture/test_cli.py::baseline |
+| R19 | Share __paradime-metadata and contract version 1.0 through paradime/cli/contract.py. Answer locally without credentials, network or handover. | Discovery must work offline and agree with the native CLI. | Checked | tests/architecture/test_cli.py::metadata_contract, tests/test_cli_metadata.py |
+| R20 | Default every --json flag on only for the exact value PARADIME_OUTPUT=json. Keep explicit flags working. | The front door consumes the global flag before dispatch. | Checked | tests/architecture/test_cli.py::json_defaults |
+| R21 | Use in_scoped_run() to exit 4 for missing SDK credentials in scoped runs. Keep exit 1 otherwise. | Callers distinguish authentication failures from command errors. | Checked | tests/architecture/test_cli.py::credential_exits |
+| R22 | Translate Ctrl+C to 130 when PARADIME_CLI contains an absolute executable path. Preserve direct SDK behavior, ordinary aborts and EOF. | Front door callers need to identify interrupted commands. | Checked | tests/architecture/test_cli.py::interrupt_exits |

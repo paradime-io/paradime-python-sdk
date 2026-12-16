@@ -1,0 +1,7 @@
+import os
+import click
+
+@click.command()
+@click.option("--json", is_flag=True, flag_value=True, default=lambda: os.getenv("PARADIME_OUTPUT") == "json")
+def cli(json):
+    pass

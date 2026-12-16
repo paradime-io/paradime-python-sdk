@@ -10,6 +10,7 @@ from paradime.cli.utils import (
     COMMA_LIST,
     deprecated_alias_option,
     env_click_option,
+    json_flag,
     resolve_deprecated_option,
 )
 from paradime.core.scripts.tableau import (
@@ -121,7 +122,7 @@ def _parse_path_values(raw_values: Tuple[str, ...], flag: str) -> List[TableauPa
     default=30,
     help="Maximum time to wait in minutes.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def tableau_refresh(
     site_name: str,
     workbook_names: Optional[List[str]],
@@ -269,7 +270,7 @@ def tableau_refresh(
     "TABLEAU_PERSONAL_ACCESS_TOKEN_NAME",
     help="You can create a personal access token in your tableau account settings: https://help.tableau.com/current/server/en-us/security_personal_access_tokens.htm",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def tableau_list_workbooks(
     site_name: str,
     host: str,
@@ -318,7 +319,7 @@ def tableau_list_workbooks(
     "TABLEAU_PERSONAL_ACCESS_TOKEN_NAME",
     help="You can create a personal access token in your tableau account settings: https://help.tableau.com/current/server/en-us/security_personal_access_tokens.htm",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def tableau_list_datasources(
     site_name: str,
     host: str,

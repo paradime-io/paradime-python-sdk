@@ -1,0 +1,10 @@
+import click
+cli = click.Group()
+cli.add_command(click.Command("deploy"))
+run = click.Group("run")
+cli.add_command(run)
+run.add_command(click.Command("tool-refresh"))
+integration=click.Group("integration")
+cli.add_command(integration)
+for tool,noun in [("adf","pipelines"),("matillion","pipeline"),("hightouch","sync-sequence")]:
+    integration.add_command(click.Group(tool,commands={noun:click.Command(noun)}))

@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
-from click.testing import CliRunner
+from cli_runner import separate_streams
 
 from paradime import Paradime
 from paradime.apis.admin import transport as transport_module
@@ -143,7 +143,7 @@ def test_a_cli_command_without_a_workspace_explains_what_is_missing(
     monkeypatch.delenv("PARADIME_WORKSPACE_UID", raising=False)
     monkeypatch.delenv("WORKSPACE_UID", raising=False)
 
-    result = CliRunner().invoke(cli_module.cli, ["bolt", "run", "daily", "--json"])
+    result = separate_streams().invoke(cli_module.cli, ["bolt", "run", "daily", "--json"])
 
     assert result.exit_code == 1
     assert "PARADIME_WORKSPACE_UID" in json.loads(result.stdout.splitlines()[-1])["error"]
@@ -163,7 +163,7 @@ def test_workspace_commands_without_a_workspace_print_the_error_and_exit_1(
 ) -> None:
     post = _company_cli_env(monkeypatch, tmp_path)
 
-    result = CliRunner().invoke(cli_module.cli, args)
+    result = separate_streams().invoke(cli_module.cli, args)
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
@@ -179,7 +179,7 @@ def test_bolt_verify_without_a_workspace_fails_instead_of_skipping_checks(
     schedules = tmp_path / "paradime_schedules.yml"
     schedules.write_text("schedules: []\n")
 
-    result = CliRunner().invoke(cli_module.cli, ["bolt", "verify", "--path", str(schedules)])
+    result = separate_streams().invoke(cli_module.cli, ["bolt", "verify", "--path", str(schedules)])
 
     assert result.exit_code == 1
     assert "PARADIME_WORKSPACE_UID" in result.output
@@ -199,13 +199,16 @@ def _company_cli_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakePos
     return post
 
 
+@pytest.mark.usefixtures("terminal")
 def test_login_lets_a_company_token_skip_the_workspace(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     credentials = tmp_path / "credentials"
     monkeypatch.setattr(login_module, "get_credentials_path", lambda: credentials)
 
-    result = CliRunner().invoke(login_module.login, input=f"{COMPANY_SECRET}\n\n{ENDPOINT}\n")
+    result = separate_streams().invoke(
+        login_module.login, input=f"{COMPANY_SECRET}\n\n{ENDPOINT}\n"
+    )
 
     assert result.exit_code == 0, result.output
     assert credentials.read_text() == f"API_ENDPOINT={ENDPOINT}\nAPI_SECRET={COMPANY_SECRET}\n"

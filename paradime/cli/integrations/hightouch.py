@@ -6,7 +6,7 @@ from typing import List
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST, env_click_option
+from paradime.cli.utils import COMMA_LIST, env_click_option, json_flag
 from paradime.core.scripts.hightouch import (
     list_hightouch_sync_sequences,
     list_hightouch_syncs,
@@ -46,7 +46,7 @@ from paradime.core.scripts.hightouch import (
     help="Maximum time to wait in minutes.\n\n [env: HIGHTOUCH_SYNC_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def hightouch_sync(
     api_token: str,
     sync_ids: List[str],
@@ -128,7 +128,7 @@ def hightouch_sync(
     help="Maximum time to wait in minutes.\n\n [env: HIGHTOUCH_SYNC_SEQUENCE_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def hightouch_sync_sequence(
     api_token: str,
     sync_sequence_ids: List[str],
@@ -189,7 +189,7 @@ def hightouch_sync_sequence(
     "HIGHTOUCH_API_TOKEN",
     help="Your Hightouch API token. You can create this in your Hightouch workspace settings.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def hightouch_list_syncs(api_token: str, json_output: bool) -> None:
     """
     List all available Hightouch syncs with their status.
@@ -208,7 +208,7 @@ def hightouch_list_syncs(api_token: str, json_output: bool) -> None:
     "HIGHTOUCH_API_TOKEN",
     help="Your Hightouch API token. You can create this in your Hightouch workspace settings.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def hightouch_list_sync_sequences(api_token: str, json_output: bool) -> None:
     """
     List all available Hightouch sync sequences with their status.

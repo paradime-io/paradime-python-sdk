@@ -3,6 +3,7 @@ import sys
 from typing import Any, Dict, List, Optional
 
 import pytest
+from cli_runner import separate_streams
 from click.testing import CliRunner
 
 from paradime.apis.admin.connections.types import (
@@ -499,6 +500,7 @@ def test_replace_from_stdin_needs_yes(fake_admin: FakeAdmin) -> None:
     assert [call["replace"] for call in fake_admin.environment_variables.set_calls] == [True]
 
 
+@pytest.mark.usefixtures("terminal")
 def test_replace_from_a_file_asks_on_a_terminal(
     fake_admin: FakeAdmin, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
@@ -855,13 +857,13 @@ def test_bolt_schedules_delete_reports_the_deleted_slug(fake_bolt: FakeBolt, as_
     import json
 
     args = ["bolt", "schedules", "delete", "nightly", "--yes"]
-    result = _run(*args, *(["--json"] if as_json else []))
+    result = separate_streams().invoke(admin, args + (["--json"] if as_json else []))
 
     assert result.exit_code == 0, result.output
     if as_json:
         assert json.loads(result.output) == {"deletedSlug": "nightly"}
     else:
-        assert "Deleted schedule nightly." in result.output
+        assert "Deleted schedule nightly." in result.stdout and not result.stderr
     assert fake_bolt.calls == [{"method": "delete", "slug": "nightly", "workspace_uid": None}]
 
 
@@ -988,6 +990,7 @@ commandConfigs:
     assert "commands" not in call
 
 
+@pytest.mark.usefixtures("terminal")
 def test_declining_the_schedule_delete_prompt_deletes_nothing(fake_bolt: FakeBolt) -> None:
     declined = _run("bolt", "schedules", "delete", "nightly", input="n\n")
 
@@ -1214,6 +1217,7 @@ def test_users_update_sends_the_new_role(fake_admin: FakeAdmin) -> None:
     assert '"accountType": "ANALYST"' in result.output
 
 
+@pytest.mark.usefixtures("terminal")
 def test_users_deactivate_asks_first(fake_admin: FakeAdmin) -> None:
     result = _run("users", "deactivate", "u1", input="n\n")
 
@@ -1320,3 +1324,16 @@ def test_bolt_schedules_config_duplicate_key_prints_no_value(fake_bolt: FakeBolt
     assert '--config has a duplicate key "name" at line 2, column 1.' in result.output
     assert "first-name" not in result.output and "second-name" not in result.output
     assert fake_bolt.calls == []
+
+
+@pytest.mark.parametrize("answer,status", [("y", 0), ("n", 1), ("", 1)])
+def test_piped_delete(fake_bolt, answer, status):
+    result = _run("bolt", "schedules", "delete", "nightly", input=answer + "\n")
+    assert result.exit_code == status
+    assert "Delete this schedule?" in result.stdout
+    assert len(fake_bolt.calls) == int(status == 0)
+
+
+def test_admin_streams(fake_admin):
+    result = separate_streams().invoke(admin, ["env-vars", "set", "KEY"], input="value\n")
+    assert result.exit_code == 0 and "Changed KEY" in result.stdout and not result.stderr

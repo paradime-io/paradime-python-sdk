@@ -1,0 +1,7 @@
+from paradime.cli.contract import METADATA_COMMAND
+
+
+def cli(ctx):
+    if ctx.invoked_subcommand in ("agent", "__paradime-metadata"):
+        return
+    load_credentials()

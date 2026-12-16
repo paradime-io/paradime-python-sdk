@@ -1,0 +1,6 @@
+def dispatch(program):
+    return path_candidates(program)
+
+def dispatch(program):
+    if override and not Path(override).is_absolute():
+        raise click.ClickException("absolute path required")

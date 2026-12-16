@@ -1,0 +1,2 @@
+[project.scripts]
+paradime = "paradime.cli.cli:cli"

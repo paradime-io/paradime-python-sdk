@@ -5,7 +5,7 @@ from typing import Any, Callable, List, Optional, Set, cast
 
 import pytest
 import requests
-from click.testing import CliRunner
+from cli_runner import separate_streams
 from urllib3.exceptions import MaxRetryError, NameResolutionError, ReadTimeoutError
 
 from paradime.apis.admin.exception import AdminConnectionException
@@ -189,12 +189,12 @@ def _cli_leaks(result: Any) -> List[str]:
 
 
 @pytest.mark.usefixtures("cli_env")
-def test_the_welcome_panel_shows_the_endpoint_without_the_company_token() -> None:
-    result = CliRunner().invoke(cli_module.cli, ["version"])
+def test_version_does_not_print_the_endpoint_or_company_token() -> None:
+    result = separate_streams().invoke(cli_module.cli, ["version"])
 
     assert result.exit_code == 0, result.output
     assert _cli_leaks(result) == []
-    assert "api.example.test/api/v1/***/graphql" in result.stderr
+    assert "api.example.test" not in result.output
 
 
 @pytest.mark.usefixtures("cli_env")
@@ -204,7 +204,7 @@ def test_a_failing_cli_command_never_prints_the_company_token(
 ) -> None:
     _patch_network(monkeypatch, outcome)
 
-    result = CliRunner().invoke(cli_module.cli, ["bolt", "run", "daily"])
+    result = separate_streams().invoke(cli_module.cli, ["bolt", "run", "daily"])
 
     assert result.exit_code != 0
     assert _cli_leaks(result) == []
@@ -279,7 +279,7 @@ def test_the_artifact_command_fails_without_the_presigned_query(
     )
     output = tmp_path / "manifest.json"
 
-    result = CliRunner().invoke(
+    result = separate_streams().invoke(
         cli_module.cli, ["bolt", "artifact", "--slug", "daily", "--output-path", str(output)]
     )
 

@@ -136,12 +136,7 @@ class AdminTransport:
         linked_fields: Collection[str],
     ) -> Dict[str, Any]:
         response = send_redacted(
-            lambda: requests.post(
-                url=self.client.api_endpoint,
-                json={"query": query, "variables": variables},
-                headers=self._headers(workspace_uid),
-                timeout=self.client.timeout,
-            ),
+            lambda: self.client._post_gql(query, variables, self._headers(workspace_uid)),
             lambda e: _connection_error(self.client.api_endpoint, e),
         )
         retry_after_header = response.headers.get("Retry-After")

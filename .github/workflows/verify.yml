@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature-paradime-command
 
 jobs:
   build:
@@ -14,6 +15,8 @@ jobs:
     steps:
 
     - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
 
     - name: Install uv
       uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
@@ -24,7 +27,25 @@ jobs:
       run: uv sync --all-groups
 
     - name: Verify
+      env:
+        CLI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: uv run make verify
 
     - name: Verify package builds
       run: uv build
+
+  lowest-direct:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
+      with:
+        python-version: '3.11'
+
+    - name: Test minimum direct dependencies
+      env:
+        CLI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: make verify-lowest

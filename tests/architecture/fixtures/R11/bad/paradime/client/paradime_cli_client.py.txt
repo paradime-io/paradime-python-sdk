@@ -1,0 +1,15 @@
+def in_scoped_run():
+    return "PARADIME_RUN_TOKEN" in os.environ
+
+def personal_credentials_enabled():
+    return True
+
+def load_credentials(path):
+    if path.is_file():
+        load_dotenv(dotenv_path=path)
+        dotenv_values(path)
+        __import__("dotenv").main.DotEnv(path).set_as_environment_variables()
+
+def get_env_var_from_aliases():
+    if "PARADIME_RUN_TOKEN" in os.environ:
+        raise ValueError("Scoped credentials missing")

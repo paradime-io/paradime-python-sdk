@@ -1,0 +1,2 @@
+METADATA_COMMAND = "__metadata"
+CONTRACT_VERSION = "2.0"

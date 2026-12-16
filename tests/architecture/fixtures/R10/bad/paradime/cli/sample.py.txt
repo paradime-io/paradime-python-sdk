@@ -1,0 +1,10 @@
+credentials_path.write_text(secret)
+os.open(credentials_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+def save_credentials(path):
+    temporary_credentials.replace(path)
+
+def save_credentials(path,values):
+    fd=os.open(temporary_credentials,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+
+def _overwrite_existing(path, content):
+    os.fchmod(fd, 0o600)

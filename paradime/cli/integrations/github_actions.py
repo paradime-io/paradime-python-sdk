@@ -6,7 +6,7 @@ from typing import List, Optional
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST, env_click_option
+from paradime.cli.utils import COMMA_LIST, env_click_option, json_flag
 from paradime.core.scripts.github_actions import list_github_workflows, trigger_github_workflows
 
 
@@ -51,7 +51,7 @@ from paradime.core.scripts.github_actions import list_github_workflows, trigger_
     help="Maximum time to wait in minutes.\n\n [env: GITHUB_ACTIONS_TRIGGER_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def github_actions_trigger(
     token: str,
     repo: str,
@@ -120,7 +120,7 @@ def github_actions_trigger(
     "GITHUB_REPOSITORY",
     help="GitHub repository in 'owner/repo' format.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def github_actions_list(
     token: str,
     repo: str,

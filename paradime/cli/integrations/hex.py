@@ -6,7 +6,7 @@ from typing import List
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST, env_click_option
+from paradime.cli.utils import COMMA_LIST, env_click_option, json_flag
 from paradime.core.scripts.hex import list_hex_projects, trigger_hex_runs
 
 
@@ -51,7 +51,7 @@ from paradime.core.scripts.hex import list_hex_projects, trigger_hex_runs
     help="Maximum time to wait in minutes.\n\n [env: HEX_TRIGGER_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def hex_trigger(
     api_token: str,
     base_url: str,
@@ -148,7 +148,7 @@ def hex_trigger(
     is_flag=True,
     help="Include trashed projects",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def hex_list_projects(
     api_token: str,
     base_url: str,
