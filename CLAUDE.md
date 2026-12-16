@@ -12,7 +12,7 @@ This public package ships the Python client and the Click command used in Bolt s
 6. Keep the SDK usable alone. Provide `python -P -m paradime` before enabling handover.
 7. Route `agent` only to `paradime-ctl`. Implement no agent operations here.
 8. Use results-only stdout for new commands. Keep legacy integration headers and result lines on stdout. Keep banners and update notices off stdout and off pipes. Honour `NO_COLOR`.
-9. Create credentials with mode 0600. Read them through one client module.
+9. Use mode 0600 for new credential files. Preserve existing permissions. Read them through one client module.
 10. Use `PARADIME_*` for settings. Keep legacy aliases. Never put secrets in arguments.
 11. New commands never prompt without a terminal and require `--yes` for destructive actions in scripts. Keep piped answers on existing commands.
 12. Write tests first and see them fail. Add no code comments. Every review miss strengthens a check.
@@ -26,7 +26,7 @@ This public package ships the Python client and the Click command used in Bolt s
 | Hand over | On Windows run the SDK directly. Elsewhere try the absolute override, interpreter package and absolute PATH entries in order. Exclude self and other shims. Check file and directory ownership and write permissions before using cached or fresh metadata. Probe without credentials or stdin. Guard dispatch with `native_path.is_absolute()`, `compatible_version(native_path)` and `not depth`. Pass `PARADIME_CLI_DEPTH=1` and `PARADIME_SDK_PYTHON=sys.executable` in the child environment. Preserve arguments, streams, working directory and status. Fall back locally before dispatch only. |
 | Return to Python | Use the SDK interpreter with `-P -m paradime` so job files cannot shadow dependencies. Leave PYTHONSAFEPATH unchanged for child processes. Call Click directly in `paradime/__main__.py`. Keep handover outside that path. |
 | Route agent | Forward the remaining arguments unchanged with `return dispatch("paradime-ctl", args)`. |
-| Resolve credentials | Use `paradime/client/paradime_cli_client.py`. Prefer environment over the legacy file. Keep the prefixed name first in each alias pair. Resolve symlinks before writing. Create a fresh sibling file with exclusive `os.open` and mode `0o600`, then replace atomically. For mounted files that reject replacement, update the existing private file in place. |
+| Resolve credentials | Use `paradime/client/paradime_cli_client.py`. Prefer environment over the legacy file. Keep the prefixed name first in each alias pair. Resolve symlinks before writing. Stage credentials in a fresh sibling file with exclusive `os.open` and mode `0o600`. Publish new files atomically. Update writable targets in place to preserve their inode and permissions, including when the directory denies creation. |
 | Print on new commands | Select JSON only by `--json` or `PARADIME_OUTPUT=json`. Stream one object per line. Send errors to stderr with code, message and hint in JSON mode. Preserve human defaults in CI. |
 | Prompt on new commands | Check both `sys.stdin.isatty()` and `sys.stderr.isatty()` before asking. Otherwise fail with the missing flag. |
 | Fix a baseline item | Remove only the resolved finding from [baseline.json](tests/architecture/baseline.json). Keep the old invocation in the alias table. |

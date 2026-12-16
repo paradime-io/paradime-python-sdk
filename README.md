@@ -74,7 +74,7 @@ export PARADIME_API_KEY="YOUR_API_KEY"
 export PARADIME_API_SECRET="YOUR_API_SECRET
 ```
 
-Alternatively, run `paradime auth login` or `paradime login` in a terminal. The SDK saves credentials in `~/.paradime/credentials` with owner-only permissions. Use `paradime auth status` to check for saved credentials and `paradime auth logout` to remove them. Logout leaves environment variables alone.
+Alternatively, run `paradime auth login` or `paradime login` in a terminal. The SDK creates `~/.paradime/credentials` with owner-only permissions. Updating an existing file preserves its permissions. Use `paradime auth status` to check for saved credentials and `paradime auth logout` to remove them. Logout leaves environment variables alone.
 
 For scripts, prefer the environment variables above. To save a token from stdin, use `paradime auth login --with-token --endpoint URL`. For a company token, supply the workspace UID on the second line or pass `--workspace`. For a legacy pair, supply the secret on the first line and the key on the second. Pass `--yes` to overwrite an existing file.
 

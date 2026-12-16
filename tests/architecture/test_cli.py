@@ -43,7 +43,7 @@ def test_planted(rule):
         "R13": 8,
         "R8": 7,
         "R7": 4,
-        "R10": 4,
+        "R10": 5,
         "R15": 2,
         "R16": 2,
     }.get(rule, 1)
@@ -418,6 +418,8 @@ def permissions(root):
         errors.append("Resolve credential links before replacing the target")
     for path, owner, name, node, guards in calls(root):
         text = ast.unparse(node)
+        if owner == "_overwrite_existing" and name.split(".")[-1] in ("chmod", "fchmod", "replace"):
+            errors.append("Keep the existing credential mode and inode")
         if "credential" not in text.lower() and owner != "login":
             continue
         if name.split(".")[-1] in ("write_text", "write_bytes", "touch", "open"):

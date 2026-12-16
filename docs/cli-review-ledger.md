@@ -35,3 +35,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #170 | empty-ctl | An empty override blocked ctl discovery on PATH | R7 | agent and test_empty_ctl_override_uses_path | Automatic | |
 | 2026-12-15 | #173 | temp-open-coverage | Replacement tests did not exercise exclusive open failures | R10 | test_login_without_writable_temp_directory injects EROFS and EACCES for direct and linked files | Automatic | |
 | 2026-12-15 | #173 | temp-open-fallback | Writable mounted credentials were inaccessible when the parent directory denied creation | R10 | permissions and test_login_without_writable_temp_directory | Automatic | |
+| 2026-12-15 | #173 | preserve-mode | Existing targets lost their configured permissions and inode | R10 | permissions, test_private_credentials_and_logout, test_legacy_login_preserves_symlink and fallback tests | Automatic | |

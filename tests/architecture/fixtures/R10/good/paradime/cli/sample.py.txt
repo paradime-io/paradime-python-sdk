@@ -10,3 +10,7 @@ def save_credentials(path,values):
         if exc.errno in (errno.EROFS,errno.EACCES) and path.is_file():
             return _overwrite_existing(path,content)
         raise
+
+def _overwrite_existing(path, content):
+    stream.truncate(0)
+    stream.write(content)

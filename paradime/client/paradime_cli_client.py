@@ -113,6 +113,12 @@ def save_credentials(path: Path, values: dict[str, str]) -> None:
     try:
         with os.fdopen(fd, "w") as stream:
             stream.write(content)
+        if path.is_file():
+            mode = stat.S_IMODE(path.stat().st_mode)
+            if mode & 0o222:
+                _overwrite_existing(path, content)
+                return
+            temporary_credentials.chmod(mode)
         try:
             temporary_credentials.replace(path)
         except OSError as exc:
@@ -132,7 +138,5 @@ def _overwrite_existing(path: Path, content: str) -> None:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode):
             raise OSError("Expected a regular credentials file")
-        if hasattr(os, "fchmod") and stat.S_IMODE(info.st_mode) != 0o600:
-            os.fchmod(fd, 0o600)
         stream.truncate(0)
         stream.write(content)

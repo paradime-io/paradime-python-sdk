@@ -106,7 +106,8 @@ def test_private_credentials_and_logout(tmp_path, words):
     try:
         for existing in (False, True):
             if existing:
-                file.chmod(0o644)
+                file.chmod(0o640)
+                inode = file.stat().st_ino
             result = invoke(
                 *words,
                 "--with-token",
@@ -116,7 +117,9 @@ def test_private_credentials_and_logout(tmp_path, words):
                 input="prdm_wsp_secret\n",
             )
             assert result.exit_code == 0, result.output
-            assert file.stat().st_mode & 0o777 == 0o600
+            assert file.stat().st_mode & 0o777 == (0o640 if existing else 0o600)
+            if existing:
+                assert file.stat().st_ino == inode
             assert "API_SECRET=prdm_wsp_secret" in file.read_text()
             assert "prdm_wsp_secret" not in result.output
     finally:
@@ -190,9 +193,10 @@ def test_failed_replacement_keeps_original_and_cleans_temporary(tmp_path, monkey
     file = tmp_path / ".paradime/credentials"
     file.parent.mkdir()
     file.write_text("old")
+    file.chmod(0o444)
 
     def refuse(self, target):
-        assert self.stat().st_mode & 0o777 == 0o600
+        assert self.stat().st_mode & 0o777 == 0o444
         raise PermissionError("blocked")
 
     monkeypatch.setattr(Path, "replace", refuse)
@@ -360,7 +364,8 @@ def test_legacy_login_preserves_symlink(tmp_path, monkeypatch, exists):
     link.symlink_to("../shared/login")
     if exists:
         target.write_text("old")
-        target.chmod(0o644)
+        target.chmod(0o640)
+        inode = target.stat().st_ino
     original = Path.replace
 
     def replace(source, destination):
@@ -374,7 +379,9 @@ def test_legacy_login_preserves_symlink(tmp_path, monkeypatch, exists):
     assert result.exit_code == 0, result.exception
     assert link.is_symlink() and link.resolve() == target
     assert target.read_text() == "API_ENDPOINT=endpoint\nAPI_SECRET=prdm_wsp_test\n"
-    assert target.stat().st_mode & 0o777 == 0o600
+    assert target.stat().st_mode & 0o777 == (0o640 if exists else 0o600)
+    if exists:
+        assert target.stat().st_ino == inode
 
 
 @pytest.mark.parametrize("writable", [True, False])
@@ -383,9 +390,11 @@ def test_legacy_login_bound_file(tmp_path, monkeypatch, writable):
     path = tmp_path / ".paradime/credentials"
     path.parent.mkdir()
     path.write_text("old" * 100)
+    path.chmod(0o640 if writable else 0o444)
     inode = path.stat().st_ino
 
     def busy(source, target):
+        assert not writable
         raise OSError(errno.EBUSY, "mounted")
 
     monkeypatch.setattr(Path, "replace", busy)
@@ -403,7 +412,7 @@ def test_legacy_login_bound_file(tmp_path, monkeypatch, writable):
     assert list(path.parent.iterdir()) == [path]
     if writable:
         assert path.read_text() == "API_ENDPOINT=endpoint\nAPI_SECRET=prdm_wsp_test\n"
-        assert path.stat().st_mode & 0o777 == 0o600
+        assert path.stat().st_mode & 0o777 == 0o640
     else:
         assert isinstance(result.exception, SystemExit)
         assert "read only" in result.stderr and "Traceback" not in result.output
@@ -419,7 +428,7 @@ def test_login_without_writable_temp_directory(tmp_path, monkeypatch, error, lin
     if linked:
         credentials.symlink_to(target)
     target.write_text("old" * 100)
-    target.chmod(0o600)
+    target.chmod(0o640)
     inode = target.stat().st_ino
     original = os.open
     attempts = []
@@ -435,6 +444,7 @@ def test_login_without_writable_temp_directory(tmp_path, monkeypatch, error, lin
     assert len(attempts) == 1 and attempts[0].parent == target.parent
     assert result.exit_code == 0, result.output
     assert credentials.is_symlink() == linked
+    assert target.stat().st_mode & 0o777 == 0o640
     assert target.stat().st_ino == inode
     assert target.read_text() == "API_ENDPOINT=endpoint\nAPI_SECRET=prdm_wsp_new\n"
 
