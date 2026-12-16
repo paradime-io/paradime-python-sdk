@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 NAMES = "script dependencies grammar aliases handover module agent output colour permissions reader environment prompts comments rules ledger baseline".split()
 CHECKS = {f"R{i}": name for i, name in enumerate(NAMES, 1)}
+CHECKS["R19"] = "metadata_contract"
 
 
 @pytest.mark.parametrize("rule", CHECKS)
@@ -37,6 +38,7 @@ def test_planted(rule):
     assert len(violations) == {
         "R3": 5,
         "R5": 8,
+        "R19": 2,
         "R12": 3,
         "R13": 6,
         "R8": 7,
@@ -237,7 +239,7 @@ def handover(root):
             owner == "probe"
             and name == "subprocess.Popen"
             and "stdin=subprocess.DEVNULL" in text
-            and ast.unparse(argv) == "[native_path, '__paradime-metadata']"
+            and ast.unparse(argv) == "[native_path, METADATA_COMMAND]"
             and marker
             and (
                 len(env.keys) == 1
@@ -632,3 +634,14 @@ def baseline(root):
             if Counter(items) - Counter(previous.get(rule, [])) or rule not in previous:
                 errors.append(rule)
     return errors
+
+
+def metadata_contract(root):
+    path = root / "paradime/cli/contract.py"
+    if root != ROOT:
+        path = path.with_suffix(".py.txt")
+    if not path.exists():
+        return ["Missing CLI contract"]
+    values = runpy.run_path(str(path))
+    expected = {"METADATA_COMMAND": "__paradime-metadata", "CONTRACT_VERSION": "1.0"}
+    return [key for key, value in expected.items() if values.get(key) != value]

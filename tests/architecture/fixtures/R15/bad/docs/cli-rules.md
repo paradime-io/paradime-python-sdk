@@ -17,3 +17,4 @@
 | R15 | Give each checked rule a test and each test a rule ID. Explain manual rules. | Unlinked rules drift. | Checked | tests/architecture/test_cli.py::rules |
 | R16 | Explain manual findings and automate categories seen on two dates. | Repeated misses need regression coverage. | Checked | tests/architecture/test_cli.py::ledger |
 | R17 | Remove resolved exceptions and never grow baseline.json or shrink aliases.json. | One fix must never buy permission for another violation. | Checked | tests/architecture/test_cli.py::baseline |
+| R19 | Share __paradime-metadata and contract version 1.0 through paradime/cli/contract.py. Answer locally without credentials, network or handover. | Discovery must work offline and agree with the native CLI. | Checked | tests/architecture/test_cli.py::metadata_contract |

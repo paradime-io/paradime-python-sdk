@@ -3,12 +3,12 @@ subprocess.run([native_path, *args], env={"PARADIME_CLI_DEPTH":"1"})
 if native_path.is_absolute() and compatible_version(native_path) and not depth:
     subprocess.run([native_path, *args])
 def probe(native_path):
-    subprocess.Popen([native_path,"__paradime-metadata"])
+    subprocess.Popen([native_path,METADATA_COMMAND])
 if native_path.is_absolute() and compatible_version(native_path) and not depth:
     subprocess.run([native_path, *args],env={"PARADIME_CLI_DEPTH":"1"})
 def probe(native_path):
     if native_path.is_absolute():
-        subprocess.Popen([native_path,"__paradime-metadata"],env={**os.environ,"PARADIME_CLI_DEPTH":"1"})
+        subprocess.Popen([native_path,METADATA_COMMAND],env={**os.environ,"PARADIME_CLI_DEPTH":"1"})
 
 def launch(path,args,env):
     if WINDOWS:
@@ -16,4 +16,4 @@ def launch(path,args,env):
 
 def probe(native_path):
     if native_path.is_absolute():
-        subprocess.Popen([native_path,"__paradime-metadata"],env={"PARADIME_CLI_DEPTH":"1"})
+        subprocess.Popen([native_path,METADATA_COMMAND],env={"PARADIME_CLI_DEPTH":"1"})

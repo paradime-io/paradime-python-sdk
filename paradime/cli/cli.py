@@ -1,3 +1,4 @@
+import json
 import sys
 
 import click
@@ -5,12 +6,14 @@ import click
 from paradime.cli.admin import admin
 from paradime.cli.bolt import bolt
 from paradime.cli.catalog import catalog
+from paradime.cli.contract import CONTRACT_VERSION, METADATA_COMMAND
 from paradime.cli.dinoai import dinoai
 from paradime.cli.handover import agent
 from paradime.cli.login import auth, login
 from paradime.cli.run import integration_commands, run
 from paradime.cli.version import version
 from paradime.client.paradime_cli_client import get_credentials_path, load_credentials
+from paradime.version import get_sdk_version
 from paradime.version_check import check_for_new_version
 
 
@@ -28,7 +31,7 @@ def cli(ctx: click.Context) -> None:
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
         return
-    if ctx.invoked_subcommand == "agent":
+    if ctx.invoked_subcommand in ("agent", METADATA_COMMAND):
         return
     if ctx.invoked_subcommand not in ("auth", "login"):
         load_credentials(get_credentials_path())
@@ -49,3 +52,22 @@ for command in (
     version,
 ):
     cli.add_command(command)
+
+
+@cli.command(name=METADATA_COMMAND, hidden=True)
+def metadata() -> None:
+    nouns = sorted(
+        name
+        for name, command in cli.commands.items()
+        if not command.hidden and command not in (agent, login, version)
+    )
+    click.echo(
+        json.dumps(
+            {
+                "contract_version": CONTRACT_VERSION,
+                "program": "paradime-sdk",
+                "version": get_sdk_version(),
+                "commands": nouns,
+            }
+        )
+    )
