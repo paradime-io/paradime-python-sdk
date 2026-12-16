@@ -1,3 +1,4 @@
+from copy import copy
 from typing import Any, Callable, List, Optional
 
 import click
@@ -89,10 +90,17 @@ def _is_set(value: Any) -> bool:
 class VerbGroup(click.Group):
     def __init__(self, command: click.Command, verb: str):
         super().__init__(name=command.name, help=command.help, commands={verb: command})
-        self.verb = verb
-        self.legacy_command = command
+        self.legacy_command = copy(command)
+        self.legacy_command.hidden = True
 
-    def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
-        if not args or args[0] not in (self.verb, "--help"):
-            args = [self.verb, *args]
-        return super().parse_args(ctx, args)
+
+class CompatibilityGroup(click.Group):
+    def resolve_command(
+        self, ctx: click.Context, args: list[str]
+    ) -> tuple[str | None, click.Command | None, list[str]]:
+        name, command, remaining = super().resolve_command(ctx, args)
+        if isinstance(command, VerbGroup) and (
+            not remaining or remaining[0] not in command.commands
+        ):
+            command = command.legacy_command
+        return name, command, remaining

@@ -21,7 +21,7 @@ from paradime.cli.rich_text_output import (
     print_run_status,
     print_success,
 )
-from paradime.cli.utils import VerbGroup
+from paradime.cli.utils import CompatibilityGroup, VerbGroup
 from paradime.cli.version import print_version
 from paradime.client.api_exception import (
     ParadimeAPIException,
@@ -534,7 +534,7 @@ def artifact(
         sys.exit(1)
 
 
-@click.group()
+@click.group(cls=CompatibilityGroup)
 def bolt() -> None:
     """
     Work with Paradime Bolt from the CLI.

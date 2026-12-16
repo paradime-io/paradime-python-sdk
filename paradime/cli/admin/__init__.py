@@ -12,10 +12,10 @@ from paradime.cli.admin.setup_status import setup_status
 from paradime.cli.admin.usage import usage
 from paradime.cli.admin.users import users
 from paradime.cli.admin.workspaces import workspaces
-from paradime.cli.utils import VerbGroup
+from paradime.cli.utils import CompatibilityGroup, VerbGroup
 
 
-@click.group()
+@click.group(cls=CompatibilityGroup)
 def admin() -> None:
     """
     Administer Paradime through the Administration API (Enterprise plan).

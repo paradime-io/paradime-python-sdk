@@ -61,7 +61,10 @@ def test_all_integration_handlers():
 def test_bare_and_explicit_verbs(group, name, verb, monkeypatch):
     cmd = cli.commands[group].commands[name].commands[verb]
     calls = []
-    monkeypatch.setattr(cmd, "callback", lambda **kwargs: calls.append(kwargs))
+    legacy = cli.commands[group].commands[name].legacy_command
+    assert legacy.callback is cmd.callback and legacy.hidden
+    for target in (cmd, legacy):
+        monkeypatch.setattr(target, "callback", lambda **kwargs: calls.append(kwargs))
     options = {
         "usage": ["--from", "2026-01-01", "--to", "2026-02-01"],
         "artifact": ["--slug", "download"],
@@ -226,7 +229,7 @@ def test_integration_streams(monkeypatch, command, expected):
     result = invoke("run", command, *args)
     assert result.exit_code == 0, result.exception
     assert expected in result.stdout and not result.stderr
-    assert ("Power BI" if command=="power-bi-refresh" else "SFTP") in result.stdout
+    assert ("Power BI" if command == "power-bi-refresh" else "SFTP") in result.stdout
 
 
 def test_artifact_streams(tmp_path, monkeypatch):
@@ -247,5 +250,13 @@ def test_artifact_streams(tmp_path, monkeypatch):
 
 
 def test_empty_dinoai_pipe():
-    result=invoke("dinoai",input="")
-    assert result.exit_code==0 and not result.output
+    result = invoke("dinoai", input="")
+    assert result.exit_code == 0 and not result.output
+
+
+def test_base_help():
+    import json
+
+    for path, text in json.loads(Path(__file__).with_name("legacy_help.json").read_text()).items():
+        result = invoke(*path.split(), "--help", terminal_width=80)
+        assert result.exit_code == 0 and result.stdout == text and not result.stderr

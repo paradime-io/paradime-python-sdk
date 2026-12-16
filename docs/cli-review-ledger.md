@@ -12,3 +12,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | 171 | result-streams | Legacy results migrated to stderr | R8 | output and separated integration, artifact and admin stream tests | Automatic | |
 | 2026-12-15 | 171 | integration-headers | New command rules could remove legacy stdout headers | R8 | output and test_integration_streams | Automatic | |
 | 2026-12-15 | 171 | empty-input | Empty piped DinoAI input returned usage error | R13 | test_empty_dinoai_pipe and prompts | Automatic | |
+| 2026-12-15 | 171 | legacy-help | Groups dropped options from legacy help | R4 | test_base_help and hidden command fixtures | Automatic | |

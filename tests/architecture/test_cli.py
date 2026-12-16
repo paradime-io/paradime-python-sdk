@@ -78,7 +78,11 @@ def commands(root):
 
     def walk(command, path):
         children = getattr(command, "commands", {})
-        if hasattr(command, "legacy_command"):
+        if (
+            hasattr(command, "legacy_command")
+            and command.legacy_command.hidden
+            and not hasattr(command.legacy_command, "commands")
+        ):
             found[path] = command.legacy_command
         elif not children or getattr(command, "invoke_without_command", False):
             found[path] = command
@@ -111,7 +115,7 @@ def grammar(root):
             "admin usage": "admin usage show",
             "admin setup-status": "admin setup-status show",
         }.get(path)
-        if verb and (tree.get(verb) is cmd or (path == "login" and verb in tree)):
+        if verb in tree and (path == "login" or tree[verb].callback is cmd.callback):
             continue
         if (
             not re.fullmatch(r"[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)+", path)
