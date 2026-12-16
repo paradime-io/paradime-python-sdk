@@ -17,3 +17,23 @@ def cli():
 @cli.command()
 def version():
     pass
+
+@cli.group()
+def bolt():
+    pass
+
+@bolt.command()
+@click.argument("slug")
+@click.option("--wait", is_flag=True)
+def run(slug, wait):
+    try:
+        raise KeyboardInterrupt
+    except KeyboardInterrupt:
+        raise
+
+@cli.command()
+def dinoai():
+    try:
+        raise EOFError
+    except EOFError:
+        return

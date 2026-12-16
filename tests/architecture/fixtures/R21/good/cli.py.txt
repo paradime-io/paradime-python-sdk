@@ -15,3 +15,9 @@ def auth():
     pass
 
 auth.add_command(dinoai, "status")
+
+@cli.group()
+def catalog():
+    pass
+
+catalog.add_command(dinoai, "refresh")

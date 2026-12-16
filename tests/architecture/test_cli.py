@@ -13,6 +13,7 @@ from collections import Counter, defaultdict
 from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 import click
 import pytest
@@ -47,7 +48,9 @@ def test_planted(rule):
         "R3": 5,
         "R5": 14,
         "R19": 4,
-        "R21": 2,
+        "R20": 3,
+        "R22": 3,
+        "R21": 3,
         "R11": 14,
         "R12": 4,
         "R13": 9,
@@ -982,11 +985,22 @@ def test_R11_rejects_additional_returns(tmp_path, function, early_return):
 
 def json_defaults(root):
     errors = []
+    source = root / ("paradime/cli/utils.py" if root == ROOT else "cli.py.txt")
+    if not any(
+        isinstance(node, ast.Call)
+        and ast.unparse(node.func) == "click.option"
+        and any(isinstance(arg, ast.Constant) and arg.value == "--json" for arg in node.args)
+        and any(k.arg == "flag_value" and ast.unparse(k.value) == "True" for k in node.keywords)
+        for node in ast.walk(ast.parse(source.read_text()))
+    ):
+        errors.append("declare flag_value=True for Click before 8.3")
     with pytest.MonkeyPatch.context() as patch:
         for path, command in commands(root).items():
             for option in command.params:
                 if "--json" not in option.opts:
                     continue
+                if option.flag_value is not True:
+                    errors.append(f"{path} --json must set True")
                 for value in (None, "json", "JSON", "json ", "1"):
                     if value is None:
                         patch.delenv("PARADIME_OUTPUT", raising=False)
@@ -996,6 +1010,21 @@ def json_defaults(root):
                         errors.append(f"{path} --json default for {value!r}")
                         break
     return errors
+
+
+CLIENT_COMMANDS = {
+    ("admin/common", "get_admin"): "admin workspaces list",
+    ("bolt", "suspend"): "bolt schedule suspend daily",
+    ("bolt", "unsuspend"): "bolt schedule unsuspend daily",
+    ("bolt", "schedule_retry"): "bolt schedule retry daily",
+    ("bolt", "run"): "bolt run daily",
+    ("bolt", "retry"): "bolt retry 7",
+    ("bolt", "verify"): "bolt verify",
+    ("bolt", "migrate"): "bolt migrate",
+    ("bolt", "artifact"): "bolt artifact download --slug daily",
+    ("catalog", "refresh"): "catalog refresh",
+    ("dinoai", "dinoai"): "dinoai",
+}
 
 
 def credential_exits(root):
@@ -1012,26 +1041,92 @@ def credential_exits(root):
             "API_SECRET",
         ):
             patch.delenv(key, raising=False)
-        for args in (["auth", "status"], ["dinoai"]):
+        cases = ["auth status"]
+        if root == ROOT:
+            callers = {
+                (path.removeprefix("paradime/cli/").removesuffix(".py"), owner)
+                for path, owner, name, _, _ in calls(root)
+                if name.endswith("get_cli_client_or_exit")
+            }
+            errors.extend(
+                f"update client cases for {key}" for key in callers ^ CLIENT_COMMANDS.keys()
+            )
+            cases.extend(CLIENT_COMMANDS.values())
+            cases.append("bolt artifact --slug daily")
+        else:
+            cases.extend(["dinoai", "catalog refresh"])
+        for command in cases:
+            args = command.split()
             for scope in (None, *scopes):
                 result = CliRunner().invoke(cli, args, env={scope: ""} if scope else {})
                 if result.exit_code != (4 if scope else 1):
                     errors.append(f"{args} credential exit for {scope}")
                     break
+        if root == ROOT:
+            errors.extend(verify_retry_exits(cli, home))
     return errors
+
+
+def verify_retry_exits(cli, home):
+    from paradime.cli import bolt
+    from paradime.client.api_exception import ParadimeAPIException
+    from paradime.client.paradime_cli_client import get_cli_client_or_exit
+
+    path = Path(home) / "paradime_schedules.yml"
+    path.write_text(
+        "schedules:\n  - name: nightly\n    schedule: '0 0 * * *'\n    environment: production\n    commands: [dbt run]\n"
+    )
+    with pytest.MonkeyPatch.context() as patch:
+
+        def unavailable():
+            patch.setattr(bolt, "get_cli_client_or_exit", get_cli_client_or_exit)
+            raise ParadimeAPIException("unavailable")
+
+        patch.setattr(bolt, "get_cli_client_or_exit", unavailable)
+        result = CliRunner().invoke(
+            cli, ["bolt", "verify", "--path", str(path)], env={"PARADIME_RUN_TOKEN": ""}
+        )
+        return (
+            []
+            if result.exit_code == 4
+            else [f"bolt verify retry exited {result.exit_code}: {result.output}"]
+        )
 
 
 def interrupt_exits(root):
     tree = commands(root)
+    errors = []
 
-    def interrupt():
+    def interrupt(*args, **kwargs):
         raise KeyboardInterrupt
 
+    def eof(*args, **kwargs):
+        raise EOFError
+
     with TemporaryDirectory() as home, pytest.MonkeyPatch.context() as patch:
+        patch.setenv("HOME", home)
+        patch.setenv("PYTHON_DOTENV_DISABLED", "1")
         patch.setattr(tree["version"], "callback", interrupt)
         for path in (None, "1", "/bin/paradime"):
-            env = {"HOME": home, "PARADIME_CLI": path, "PYTHON_DOTENV_DISABLED": "1"}
-            result = CliRunner().invoke(tree[""], ["version"], env=env)
+            result = CliRunner().invoke(tree[""], ["version"], env={"PARADIME_CLI": path})
             if result.exit_code != (130 if path == "/bin/paradime" else 1):
-                return [f"incorrect interrupt status for {path!r}"]
-    return []
+                errors.append(f"incorrect interrupt status for {path!r}")
+        patch.setenv("PARADIME_CLI", "/bin/paradime")
+        patch.setattr(tree["version"], "callback", eof)
+        if CliRunner().invoke(tree[""], ["version"]).exit_code != 1:
+            errors.append("EOF must not become an interrupt")
+        if root == ROOT:
+            from paradime.cli import bolt, dinoai
+
+            jobs = SimpleNamespace(trigger_run=lambda **kwargs: 7, get_run_status=interrupt)
+            patch.setattr(bolt, "get_cli_client_or_exit", lambda: SimpleNamespace(bolt=jobs))
+            patch.setattr(dinoai, "get_cli_client_or_exit", lambda: object())
+            patch.setattr(dinoai, "PromptSession", lambda **kwargs: SimpleNamespace(prompt=eof))
+            patch.setattr(
+                click.testing._NamedTextIOWrapper, "isatty", lambda stream: stream is sys.stdin
+            )
+        for args, expected in [("bolt run daily --wait", 130), ("dinoai", 0)]:
+            result = CliRunner().invoke(tree[""], args.split())
+            if result.exit_code != expected:
+                errors.append(f"{args} exited {result.exit_code}, expected {expected}")
+    return errors
