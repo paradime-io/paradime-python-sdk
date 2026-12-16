@@ -139,6 +139,8 @@ def dinoai(
             steps=steps,
             model_family=model_family,
         )
+        if final_status is None and launched_by_front_door():
+            raise KeyboardInterrupt
         if final_status in (
             DinoaiAgentRunStatus.FAILED,
             DinoaiAgentRunStatus.EXPIRED,
@@ -327,8 +329,6 @@ def _poll(
                 status.update(_spinner_label(display_status, start))
                 time.sleep(_POLL_INTERVAL)
     except KeyboardInterrupt:
-        if launched_by_front_door():
-            raise
         console.console.print(
             f"[muted]↩ aborted local view — run still {run_status} server-side. "
             f"Rejoin with: paradime dinoai --session {session_id}[/]"
