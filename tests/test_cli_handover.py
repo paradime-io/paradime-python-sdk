@@ -38,7 +38,7 @@ sys.exit({status})
 
 
 def invoke(env, *args, module=False):
-    command = [sys.executable, "-m", "paradime"] if module else [str(SCRIPT)]
+    command = [sys.executable, "-P", "-m", "paradime"] if module else [str(SCRIPT)]
     return subprocess.run([*command, *args], env=env, capture_output=True, text=True, timeout=8)
 
 
@@ -133,3 +133,10 @@ def test_custom_homebrew_prefix(environment, tmp_path):
 def test_no_colour_even_when_forced(environment):
     result = invoke(dict(environment, NO_COLOR="1", FORCE_COLOR="1"), "version", module=True)
     assert result.returncode == 0 and "\x1b" not in result.stdout + result.stderr
+
+
+def test_safe_return_path(environment,tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path/"click.py").write_text("raise RuntimeError('shadowed')")
+    result=invoke(environment,"--version",module=True)
+    assert result.returncode==0,result.stderr

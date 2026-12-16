@@ -1,5 +1,5 @@
 if native_path.is_absolute() and compatible_version(native_path) and not depth:
-    subprocess.run([native_path, *args],env={**os.environ,"PARADIME_CLI_DEPTH":"1"})
+    subprocess.run([native_path, *args],env={**os.environ,"PYTHONSAFEPATH":"1","PARADIME_CLI_DEPTH":"1"})
 def probe(native_path):
     if native_path.is_absolute():
         subprocess.Popen([native_path,"__paradime-metadata"],env={"PARADIME_CLI_DEPTH":"1"})

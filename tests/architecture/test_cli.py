@@ -36,7 +36,7 @@ def test_planted(rule):
     violations = check(fixtures / "bad")
     assert len(violations) == {
         "R3": 2,
-        "R5": 4,
+        "R5": 5,
         "R12": 2,
         "R13": 3,
         "R8": 3,
@@ -220,6 +220,7 @@ def handover(root):
             ast.unparse(executable) == "native_path"
             and {"native_path.is_absolute()", "compatible_version(native_path)", "not depth"}
             <= conditions(guards)
+            and "'PYTHONSAFEPATH': '1'" in text
             and marker
         ):
             errors.append(f"{path} {text}")
@@ -237,7 +238,7 @@ def module(root):
         ):
             if root == ROOT:
                 result = subprocess.run(
-                    [sys.executable, "-m", "paradime", "--help"],
+                    [sys.executable, "-P", "-m", "paradime", "--help"],
                     cwd=root,
                     capture_output=True,
                     timeout=5,

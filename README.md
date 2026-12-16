@@ -91,7 +91,7 @@ Existing schedules can keep using their current commands. These spellings call t
 
 Run `paradime integration --help` to list tools. Use `paradime --version` for a short version string.
 
-The SDK keeps the `paradime` command. When a compatible native program is installed, the command can hand over to it. Set `PARADIME_NATIVE` to an absolute path to prefer a specific installation. Run `python -m paradime` to use the SDK directly. Neither the native program nor `paradime-ctl` is installed by the SDK. For `paradime agent`, set `PARADIME_CTL` to an absolute executable path or put `paradime-ctl` on PATH.
+The SDK keeps the `paradime` command. When a compatible native program is installed, the command can hand over to it. Set `PARADIME_NATIVE` to an absolute path to prefer a specific installation. Run `python -P -m paradime` to use the SDK directly. Neither the native program nor `paradime-ctl` is installed by the SDK. For `paradime agent`, set `PARADIME_CTL` to an absolute executable path or put `paradime-ctl` on PATH.
 
 Set `PARADIME_NO_UPDATE_CHECK=1` to skip update checks. The older `PARADIME_DISABLE_VERSION_CHECK=1` setting still works. Set `NO_COLOR` to turn colour off.
 

@@ -7,7 +7,7 @@
 | R3 | End each new command with a verb after its noun path. Allow dinoai and require each old form to share its canonical command except login, which preserves legacy prompts. | Nested nouns keep ownership clear. | Checked | tests/architecture/test_cli.py::grammar |
 | R4 | Keep every entry and option in tests/architecture/aliases.json callable, including implicit group verbs. | Bolt schedules use these exact spellings. | Checked | tests/architecture/test_cli.py::aliases |
 | R5 | Use an absolute native path, verify compatibility and reject repeated dispatch before passing a child depth marker. Only a marked absolute metadata probe may precede version validation. Route ctl separately. | A bare paradime can start itself. | Checked | tests/architecture/test_cli.py::handover |
-| R6 | Run SDK Click directly from python -m paradime. | The return route must bypass handover. | Checked | tests/architecture/test_cli.py::module |
+| R6 | Run SDK Click directly from python -P -m paradime. | The return route must bypass handover. | Checked | tests/architecture/test_cli.py::module |
 | R7 | Forward agent arguments only to paradime-ctl. | A second implementation would diverge. | Checked | tests/architecture/test_cli.py::agent |
 | R8 | Preserve the exact stdout/stderr split of existing commands, including integration headers. Reserve stdout for results on new commands. Global banners and notices require two output terminals and stderr. | Pipes must receive clean data. | Checked | tests/architecture/test_cli.py::output |
 | R9 | Respect NO_COLOR even on a terminal. | Escape sequences can spoil captured output. | Checked | tests/architecture/test_cli.py::colour |

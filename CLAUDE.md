@@ -9,7 +9,7 @@ This public package ships the Python client and the Click command used in Bolt s
 3. Use `paradime <noun> <verb>`. Nouns can nest. Keep `version` as the public exception.
 4. Preserve old names, options, results and exit status. Keep `dinoai` working too.
 5. Hand over only to a compatible executable by absolute path. Never launch bare `paradime`.
-6. Keep the SDK usable alone. Provide `python -m paradime` before enabling handover.
+6. Keep the SDK usable alone. Provide `python -P -m paradime` before enabling handover.
 7. Route `agent` only to `paradime-ctl`. Implement no agent operations here.
 8. Use results-only stdout for new commands. Keep legacy integration headers and result lines on stdout. Keep banners and update notices off stdout and off pipes. Honour `NO_COLOR`.
 9. Create credentials with mode 0600. Read them through one client module.
@@ -24,7 +24,7 @@ This public package ships the Python client and the Click command used in Bolt s
 | Add a spelling | Share the handler. Keep the old help, streams, exit codes, piped input, path and parameters in [the alias table](tests/architecture/aliases.json). Test both spellings with the same inputs. |
 | Move a command | Keep `login` for `auth login`, `run <integration>-<action>` for `integration <integration> <action>`, `bolt artifact` for `bolt artifact download` and `admin usage` and `admin setup-status` for their `show` forms. Preserve bare group invocation. |
 | Hand over | Exclude self and other shims. Guard dispatch with `native_path.is_absolute()`, `compatible_version(native_path)` and `not depth`. Pass `PARADIME_CLI_DEPTH=1` and `PARADIME_SDK_PYTHON=sys.executable` in the child environment. Preserve arguments, streams, working directory and status. Fall back locally before dispatch only. |
-| Return to Python | Call Click directly in `paradime/__main__.py`. Keep handover outside that path. |
+| Return to Python | Use the SDK interpreter with `-P -m paradime` so job files cannot shadow dependencies. Pass `PYTHONSAFEPATH=1` during handover. Call Click directly in `paradime/__main__.py`. Keep handover outside that path. |
 | Route agent | Forward the remaining arguments unchanged with `return dispatch("paradime-ctl", args)`. |
 | Resolve credentials | Use `paradime/client/paradime_cli_client.py`. Prefer environment over the legacy file. Keep the prefixed name first in each alias pair. Create a fresh file with exclusive `os.open` and mode `0o600`, then replace atomically. |
 | Print on new commands | Select JSON only by `--json` or `PARADIME_OUTPUT=json`. Stream one object per line. Send errors to stderr with code, message and hint in JSON mode. Preserve human defaults in CI. |
