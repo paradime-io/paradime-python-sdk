@@ -1,12 +1,13 @@
 import json
 import sys
+from typing import Any
 
 import click
 
 from paradime.cli.admin import admin
 from paradime.cli.bolt import bolt
 from paradime.cli.catalog import catalog
-from paradime.cli.contract import CONTRACT_VERSION, METADATA_COMMAND
+from paradime.cli.contract import CONTRACT_VERSION, METADATA_COMMAND, launched_by_front_door
 from paradime.cli.dinoai import dinoai
 from paradime.cli.handover import agent
 from paradime.cli.login import auth, login
@@ -19,6 +20,16 @@ from paradime.version_check import check_for_new_version
 
 
 class SDKGroup(click.Group):
+    def invoke(self, ctx: click.Context) -> Any:
+        try:
+            return super().invoke(ctx)
+        except (KeyboardInterrupt, click.Abort) as exc:
+            if isinstance(exc, click.Abort) and not isinstance(exc.__context__, KeyboardInterrupt):
+                raise
+            if launched_by_front_door():
+                ctx.exit(130)
+            raise
+
     def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
         ctx.meta["json_output"] = "--json" in args or json_requested()
         return super().parse_args(ctx, args)

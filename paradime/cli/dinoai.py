@@ -14,6 +14,7 @@ from rich.text import Text
 
 from paradime.apis.dinoai_agents.types import DinoaiAgentRun, DinoaiAgentRunStatus, DinoaiAgentStep
 from paradime.cli import console
+from paradime.cli.contract import launched_by_front_door
 from paradime.client.api_exception import ParadimeAPIException
 from paradime.client.paradime_cli_client import get_cli_client_or_exit
 from paradime.client.paradime_client import Paradime
@@ -158,7 +159,11 @@ def dinoai(
     while True:
         try:
             user_input = prompt_session.prompt("> ")
-        except (KeyboardInterrupt, EOFError):
+        except EOFError:
+            break
+        except KeyboardInterrupt:
+            if launched_by_front_door():
+                raise
             break
 
         if not user_input.strip():
@@ -322,6 +327,8 @@ def _poll(
                 status.update(_spinner_label(display_status, start))
                 time.sleep(_POLL_INTERVAL)
     except KeyboardInterrupt:
+        if launched_by_front_door():
+            raise
         console.console.print(
             f"[muted]↩ aborted local view — run still {run_status} server-side. "
             f"Rejoin with: paradime dinoai --session {session_id}[/]"
