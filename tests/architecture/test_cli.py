@@ -40,7 +40,7 @@ def test_planted(rule):
         "R5": 11,
         "R19": 4,
         "R12": 3,
-        "R13": 8,
+        "R13": 9,
         "R8": 7,
         "R7": 4,
         "R10": 5,
@@ -518,6 +518,16 @@ LEGACY_PROMPTS = {
 
 def prompts(root):
     errors = []
+    login_answers = {
+        node.func.value
+        for _, owner, _, node, _ in calls(root)
+        if owner == "login"
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "removesuffix"
+        and len(node.args) == 1
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == "\r"
+    }
     dinoai_calls = [name for _, owner, name, _, _ in calls(root) if owner == "dinoai"]
     if "prompt_session.prompt" in dinoai_calls:
         if "sys.stderr.isatty" in dinoai_calls:
@@ -541,6 +551,10 @@ def prompts(root):
             and "not sys.stdin.isatty()" not in conditions(guards)
         ):
             errors.append(path)
+        if owner == "login" and name == "click.prompt":
+            if node not in login_answers:
+                errors.append("Legacy login must strip a trailing carriage return")
+            continue
         if name == "confirmed":
             errors.append(path)
         if LEGACY_PROMPTS.get(path.removeprefix("paradime/cli/").removesuffix(".py")) == owner:

@@ -17,3 +17,6 @@ def dinoai():
         return
     client = get_cli_client_or_exit()
     prompt_session.prompt("> ")
+
+def login():
+    return click.prompt("Endpoint")

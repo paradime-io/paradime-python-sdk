@@ -137,7 +137,7 @@ def login() -> None:
     api_secret = click.prompt(
         "Enter API Secret (or API Token, e.g. one starting with 'prdm_wsp_' or 'prdm_cmp_')",
         hide_input=True,
-    )
+    ).removesuffix("\r")
 
     fields = {}
 
@@ -148,15 +148,15 @@ def login() -> None:
                 "Enter Workspace UID (needed for workspace-level commands; leave empty to skip)",
                 default="",
                 show_default=False,
-            )
+            ).removesuffix("\r")
 
         fields["API_SECRET"] = api_secret
         if workspace_uid:
             fields["WORKSPACE_UID"] = workspace_uid
     else:
-        api_key = click.prompt("Enter API Key")
+        api_key = click.prompt("Enter API Key").removesuffix("\r")
         fields["API_KEY"] = api_key
         fields["API_SECRET"] = api_secret
 
-    api_endpoint = click.prompt("Enter API Endpoint")
+    api_endpoint = click.prompt("Enter API Endpoint").removesuffix("\r")
     write_login(credentials_path, api_endpoint, fields)

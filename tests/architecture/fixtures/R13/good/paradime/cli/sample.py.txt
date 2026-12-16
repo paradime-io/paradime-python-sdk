@@ -15,3 +15,6 @@ def dinoai():
     if not sys.stdin.isatty():
         return
     prompt_session.prompt("> ")
+
+def login():
+    return click.prompt("Endpoint").removesuffix("\r")

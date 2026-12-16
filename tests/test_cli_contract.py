@@ -1,5 +1,6 @@
 import errno
 import os
+import subprocess
 import sys
 from importlib.metadata import version
 from pathlib import Path
@@ -460,4 +461,37 @@ def test_login_cannot_fall_back_to_creating_an_unprotected_file(tmp_path, monkey
     monkeypatch.setattr(os, "open", restricted_open)
     result = invoke("login", input="prdm_wsp_test\nendpoint\n")
     assert result.exit_code == 1 and "read only" in result.stderr
+    assert not (tmp_path / ".paradime/credentials").exists()
+
+
+def piped_login(answers):
+    return subprocess.run(
+        [sys.executable, "-P", "-m", "paradime", "login"],
+        input=answers.encode(),
+        capture_output=True,
+        timeout=8,
+        start_new_session=True,
+    )
+
+
+@pytest.mark.parametrize(
+    "answers,expected",
+    [
+        ("prdm_wsp_x\r\nendpoint\r\n", "API_SECRET=prdm_wsp_x\n"),
+        ("prdm_cmp_x\r\nuid\r\nendpoint\r\n", "API_SECRET=prdm_cmp_x\nWORKSPACE_UID=uid\n"),
+        ("prdm_cmp_x\r\n\r\nendpoint\r\n", "API_SECRET=prdm_cmp_x\n"),
+        ("secret\r\nkey\r\nendpoint\r\n", "API_KEY=key\nAPI_SECRET=secret\n"),
+    ],
+)
+def test_legacy_login_accepts_crlf(tmp_path, answers, expected):
+    result = piped_login(answers)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / ".paradime/credentials").read_bytes() == (
+        "API_ENDPOINT=endpoint\n" + expected
+    ).encode()
+
+
+def test_legacy_login_rejects_embedded_carriage_return(tmp_path):
+    result = piped_login("prdm_wsp_bad\rvalue\r\nendpoint\r\n")
+    assert result.returncode == 1 and b"single lines" in result.stderr
     assert not (tmp_path / ".paradime/credentials").exists()
