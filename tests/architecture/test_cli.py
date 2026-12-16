@@ -37,16 +37,16 @@ def test_planted(rule):
     violations = check(fixtures / "bad")
     assert len(violations) == {
         "R3": 5,
-        "R5": 12,
+        "R5": 14,
         "R19": 4,
-        "R11": 3,
+        "R11": 8,
         "R12": 4,
         "R13": 9,
         "R8": 7,
         "R7": 4,
         "R10": 5,
         "R15": 2,
-        "R16": 2,
+        "R16": 3,
     }.get(rule, 1)
 
 
@@ -158,11 +158,17 @@ def aliases(root):
 
 
 @cache
+def source_trees(root):
+    return {
+        str(file.relative_to(root)).removesuffix(".txt"): ast.parse(file.read_text())
+        for file in sorted((root / "paradime").rglob("*.py" if root == ROOT else "*.py.txt"))
+    }
+
+
+@cache
 def nodes(root):
     found = []
-    for file in sorted((root / "paradime").rglob("*.py" if root == ROOT else "*.py.txt")):
-        path = str(file.relative_to(root)).removesuffix(".txt")
-        tree = ast.parse(file.read_text())
+    for path, tree in source_trees(root).items():
 
         def visit(node, owner="", guards=()):
             if isinstance(node, ast.FunctionDef):
@@ -191,10 +197,35 @@ def calls(root):
 
 def handover_source_errors(root):
     source = root / "paradime/cli" / ("handover.py" if root == ROOT else "sample.py.txt")
+    functions = {
+        node.name: node
+        for node in ast.parse(source.read_text()).body
+        if isinstance(node, ast.FunctionDef)
+    }
     errors = []
-    for function in ast.parse(source.read_text()).body:
-        if not isinstance(function, ast.FunctionDef):
-            continue
+    required = {
+        "private_primary_group": {
+            "user.pw_uid == 0",
+            "gid != user.pw_gid",
+            "group.gr_name == user.pw_name",
+            "all((member == user.pw_name for member in group.gr_mem))",
+            "not any((account.pw_gid == gid and account.pw_uid != user.pw_uid for account in pwd.getpwall()))",
+        },
+        "trusted": {
+            "trusted_entry(path)",
+            "all((trusted_entry(parent) for parent in path.parents))",
+        },
+    }
+    for name, checks in required.items():
+        expressions = (
+            {ast.unparse(node) for node in ast.walk(functions[name]) if isinstance(node, ast.expr)}
+            if name in functions
+            else set()
+        )
+        missing = checks - expressions
+        if missing:
+            errors.append(f"{name} missing {sorted(missing)}")
+    for function in functions.values():
         if function.name == "trusted_entry":
             names = {
                 ast.unparse(n)
@@ -282,7 +313,12 @@ def handover(root):
             continue
         if not (
             ast.unparse(executable) == "native_path"
-            and {"native_path.is_absolute()", "compatible_version(native_path)", "not depth"}
+            and {
+                "native_path.is_absolute()",
+                "compatible_version(native_path)",
+                "not depth",
+                "trusted(native_path)",
+            }
             <= conditions(guards)
             and "PYTHONSAFEPATH" not in text
             and marker
@@ -464,19 +500,97 @@ def env_reads(root):
             yield path, key.value
 
 
+DOTENV_NAMES = {
+    "dotenv",
+    "DotEnv",
+    "load_dotenv",
+    "dotenv_values",
+    "find_dotenv",
+    "set_as_environment_variables",
+    "parse_stream",
+}
+
+
+def forbidden_dotenv_reference(path, node):
+    if isinstance(node, ast.ImportFrom):
+        if (node.module or "").split(".")[0] != "dotenv":
+            return False
+        permitted = {
+            "dotenv": {"load_dotenv", "dotenv_values"},
+            "dotenv.parser": {"Binding", "parse_stream"},
+        }
+        return path != CLIENT or any(
+            alias.asname or alias.name not in permitted.get(node.module, set())
+            for alias in node.names
+        )
+    if isinstance(node, ast.Import):
+        return any(alias.name.split(".")[0] == "dotenv" for alias in node.names)
+    if isinstance(node, ast.Name):
+        return node.id in DOTENV_NAMES
+    if isinstance(node, ast.Attribute):
+        return node.attr in DOTENV_NAMES
+    return (
+        isinstance(node, ast.Call)
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and str(node.args[0].value).split(".")[0] == "dotenv"
+        and ast.unparse(node.func).split(".")[-1] in ("__import__", "import_module")
+    )
+
+
+def dotenv_errors(root):
+    allowed_calls = set()
+    for path, owner, name, node, guards in calls(root):
+        if path != CLIENT:
+            continue
+        if (
+            owner == "load_credentials"
+            and name == "load_dotenv"
+            and "personal_credentials_enabled()" in conditions(guards)
+        ):
+            allowed_calls.add(node.func)
+        if (
+            owner == "saved_login_exists"
+            and name == "dotenv_values"
+            and ast.unparse(node) == "dotenv_values(path, interpolate=False)"
+        ):
+            allowed_calls.add(node.func)
+        if (
+            owner == "parse_env_input"
+            and name == "parse_stream"
+            and ast.unparse(node) == "parse_stream(io.StringIO(content))"
+        ):
+            allowed_calls.add(node.func)
+
+    violations = set()
+    for path, tree in source_trees(root).items():
+        for node in ast.walk(tree):
+            if node not in allowed_calls and forbidden_dotenv_reference(path, node):
+                violations.add(f"{path}:{node.lineno} unapproved dotenv access")
+    tree = source_trees(root).get(CLIENT)
+    if tree is None or not any(
+        isinstance(function, ast.FunctionDef)
+        and function.name == "personal_credentials_enabled"
+        and any(
+            isinstance(node, ast.Return)
+            and node.value
+            and "'PARADIME_RUN_TOKEN' not in os.environ"
+            in {ast.unparse(term) for term in conjuncts(node.value)}
+            for node in function.body
+        )
+        for function in tree.body
+    ):
+        violations.add("personal_credentials_enabled must check run-token presence")
+    return sorted(violations)
+
+
 def reader(root):
-    errors = [
+    errors = dotenv_errors(root) + [
         f"{path} {key}"
         for path, key in env_reads(root)
         if path != CLIENT and key.removeprefix("PARADIME_") in KEYS
     ]
     for path, owner, name, node, guards in calls(root):
-        if path == CLIENT and owner == "saved_login_exists" and name == "dotenv_values":
-            continue
-        if name.split(".")[-1] in ("load_dotenv", "dotenv_values"):
-            if path != CLIENT or "personal_credentials_enabled()" not in conditions(guards):
-                errors.append(f"{path} {name} must guard personal credentials")
-            continue
         if path != CLIENT and (
             "credential" in ast.unparse(node).lower()
             and name.split(".")[-1] in ("read_text", "read_bytes", "open")
@@ -678,6 +792,9 @@ def ledger(root):
     for date, pr, category, finding, rule, check, mode, why in rows(
         root / "docs/cli-review-ledger.md"
     ):
+        url = r"https://github\.com/[^/\s]+/[^/\s]+/pull/[1-9]\d*"
+        if not re.fullmatch(rf"#[1-9]\d*|{url}|\[[^]]+\]\({url}\)", pr):
+            errors.append(f"{category} needs a PR number or link")
         dates[category].add(date)
         if mode == "Manual":
             manual.add(category)

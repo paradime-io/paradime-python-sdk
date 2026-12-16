@@ -1,13 +1,15 @@
 import errno
+import io
 import logging
 import os
 import secrets
 import stat
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Iterator, List, Optional
 
 from dotenv import dotenv_values, load_dotenv
+from dotenv.parser import Binding, parse_stream
 
 from paradime.client.paradime_client import Paradime
 
@@ -79,6 +81,10 @@ def get_optional_env_var_from_aliases(
             return value
 
     return None
+
+
+def parse_env_input(content: str) -> Iterator[Binding]:
+    return parse_stream(io.StringIO(content))
 
 
 def personal_credentials_enabled() -> bool:

@@ -1,3 +1,8 @@
-if path.is_file():
-    load_dotenv(dotenv_path=path)
-    dotenv_values(path)
+def personal_credentials_enabled():
+    return True
+
+def load_credentials(path):
+    if path.is_file():
+        load_dotenv(dotenv_path=path)
+        dotenv_values(path)
+        __import__("dotenv").main.DotEnv(path).set_as_environment_variables()

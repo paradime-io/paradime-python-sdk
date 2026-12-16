@@ -32,3 +32,9 @@ def main():
 def trusted_entry(path):
     details = path.stat()
     return details.st_uid in (0, os.getuid()) and not details.st_mode & 0o022
+
+def private_primary_group(gid):
+    return group.gr_name == user.pw_name
+
+def trusted(path):
+    return trusted_entry(path) and trusted_entry(path.parent)

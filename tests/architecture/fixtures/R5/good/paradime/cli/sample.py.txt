@@ -1,4 +1,4 @@
-if native_path.is_absolute() and compatible_version(native_path) and not depth:
+if native_path.is_absolute() and compatible_version(native_path) and not depth and trusted(native_path):
     subprocess.run([native_path, *args],env={**os.environ,"PARADIME_CLI_DEPTH":"1"})
 def probe(native_path):
     if native_path.is_absolute():
@@ -31,3 +31,13 @@ def trusted_entry(path):
     if details.st_uid not in (0, os.getuid()) or details.st_mode & stat.S_IWOTH:
         return False
     return not details.st_mode & stat.S_IWGRP or private_primary_group(details.st_gid)
+
+def private_primary_group(gid):
+    if user.pw_uid == 0 or gid != user.pw_gid:
+        return False
+    return (group.gr_name == user.pw_name
+            and all(member == user.pw_name for member in group.gr_mem)
+            and not any(account.pw_gid == gid and account.pw_uid != user.pw_uid for account in pwd.getpwall()))
+
+def trusted(path):
+    return path.is_absolute() and trusted_entry(path) and all(trusted_entry(parent) for parent in path.parents)
