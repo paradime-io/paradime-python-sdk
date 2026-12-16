@@ -13,3 +13,7 @@ def probe(native_path):
 def launch(path,args,env):
     if WINDOWS:
         os.execve(path,[str(path),*args],env)
+
+def probe(native_path):
+    if native_path.is_absolute():
+        subprocess.Popen([native_path,"__paradime-metadata"],env={"PARADIME_CLI_DEPTH":"1"})

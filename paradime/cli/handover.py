@@ -181,7 +181,9 @@ def main() -> None:
                 seen.add(native_path)
                 with native_path.open("rb") as stream:
                     header = stream.read(4096)
-                if header.startswith(b"#!") and b"from paradime.cli" in header:
+                if header.startswith(b"#!") and any(
+                    marker in header for marker in (b"paradime.cli", b"paradime-io", b"-m paradime")
+                ):
                     continue
                 if not depth and native_path.is_absolute() and compatible_version(native_path):
                     launch(

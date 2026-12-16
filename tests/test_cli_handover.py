@@ -219,3 +219,52 @@ def test_only_cli_depth_suppresses_handover(tmp_path, environment):
     executable(tmp_path / "paradime")
     result = invoke(dict(environment, PARADIME_ROUTER_DEPTH="1"), "--version")
     assert result.returncode == 23
+
+
+@pytest.mark.parametrize(
+    "header", ["from paradime.cli.cli import cli", "import paradime.cli.handover"]
+)
+def test_another_shim_is_never_probed(environment, tmp_path, header):
+    marker = tmp_path / "executed"
+    path = tmp_path / "paradime"
+    path.write_text(f"#!{sys.executable}\nopen({str(marker)!r},'w').close()\n{header}\n")
+    path.chmod(0o755)
+    assert invoke(environment, "--version").returncode == 0
+    assert not marker.exists()
+
+
+def test_probe_cannot_consume_child_input(environment, tmp_path):
+    path = tmp_path / "paradime"
+    executable(path, f"assert sys.stdin.read()==''; print({json.dumps(META)!r})")
+    path.write_text(path.read_text().replace("sys.exit(23)", "print(sys.stdin.read())"))
+    result = subprocess.run(
+        [str(SCRIPT), "login"],
+        env=environment,
+        input="answer\n",
+        text=True,
+        capture_output=True,
+        timeout=8,
+    )
+    assert result.returncode == 0 and "answer" in result.stdout
+
+
+@pytest.mark.parametrize("folder", [True, False])
+def test_untrusted_owner_never_probed(tmp_path, environment, monkeypatch, folder):
+    from types import SimpleNamespace
+
+    from paradime.cli import handover
+
+    path = tmp_path / "paradime"
+    executable(path)
+    rejected = path.parent if folder else path
+    original = Path.stat
+
+    def stat(target, *args, **kwargs):
+        actual = original(target, *args, **kwargs)
+        if target == rejected:
+            return SimpleNamespace(st_uid=99999999, st_mode=actual.st_mode)
+        return actual
+
+    monkeypatch.setattr(Path, "stat", stat)
+    monkeypatch.setattr(handover, "probe", lambda path: pytest.fail("unsafe probe"))
+    assert not handover.compatible_version(path)

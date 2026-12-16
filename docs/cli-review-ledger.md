@@ -20,3 +20,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | 171 | ctl-path | Relative overrides or PATH directories could run a local ctl | R7 | agent and relative and local ctl tests | Automatic | |
 | 2026-12-15 | 171 | windows-launch | Windows dispatch used Unix exec semantics | R5 | handover and Windows path and spawn tests | Automatic | |
 | 2026-12-15 | 171 | depth-marker | A second depth marker disabled handover | R12 | environment and test_only_cli_depth_suppresses_handover | Automatic | |
+| 2026-12-15 | 171 | probe-coverage | An alternate SDK shim could run and metadata probes lacked stdin coverage | R5 | handover, test_another_shim_is_never_probed, test_probe_cannot_consume_child_input and test_untrusted_owner_never_probed | Automatic | |

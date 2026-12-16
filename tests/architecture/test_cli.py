@@ -36,7 +36,7 @@ def test_planted(rule):
     violations = check(fixtures / "bad")
     assert len(violations) == {
         "R3": 5,
-        "R5": 7,
+        "R5": 8,
         "R12": 3,
         "R13": 6,
         "R8": 7,
@@ -236,6 +236,7 @@ def handover(root):
         if (
             owner == "probe"
             and name == "subprocess.Popen"
+            and "stdin=subprocess.DEVNULL" in text
             and ast.unparse(argv) == "[native_path, '__paradime-metadata']"
             and marker
             and (
