@@ -191,7 +191,7 @@ def main() -> None:
 
 def dispatch(program: str, args: tuple[str, ...]) -> None:
     override = os.getenv("PARADIME_CTL")
-    if override is not None and not Path(override).is_absolute():
+    if override and not Path(override).is_absolute():
         raise click.ClickException("PARADIME_CTL must be an absolute path.")
     choices = (program_path(Path(override)),) if override else path_candidates(program)
     for ctl_path in choices:

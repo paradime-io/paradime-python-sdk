@@ -42,7 +42,7 @@ def test_planted(rule):
         "R12": 3,
         "R13": 8,
         "R8": 7,
-        "R7": 3,
+        "R7": 4,
         "R10": 3,
         "R15": 2,
         "R16": 2,
@@ -304,6 +304,12 @@ def module(root):
 def agent(root):
     errors = []
     for path, owner, name, node, guards in calls(root):
+        if (
+            owner == "dispatch"
+            and name == "click.ClickException"
+            and "override is not None" in conditions(guards)
+        ):
+            errors.append("An empty ctl override must fall back to PATH")
         if owner == "dispatch" and name == "shutil.which":
             errors.append(path)
     for path, cmd in commands(root).items():

@@ -331,3 +331,10 @@ def test_negative_cache_expires_after_one_day(monkeypatch, tmp_path):
     assert not handover.compatible_version(path)
     monkeypatch.setattr(handover.time, "time", lambda: stamp + 86400)
     assert handover.compatible_version(path)
+
+
+def test_empty_ctl_override_uses_path(environment, tmp_path):
+    executable(tmp_path / "paradime-ctl")
+    result = invoke(dict(environment, PARADIME_CTL=""), "agent", "session", "list")
+    assert result.returncode == 23, result.stderr
+    assert json.loads(result.stdout)[0] == ["session", "list"]
