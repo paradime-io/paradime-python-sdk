@@ -5,7 +5,7 @@ from typing import Dict, Optional, TextIO, Tuple
 import click
 from dotenv.parser import parse_stream
 
-from paradime.cli import console, prompts
+from paradime.cli import console
 from paradime.cli.admin import common
 
 NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -123,8 +123,9 @@ def set_variables(
                 "--replace deletes every variable of the scope not in the input. "
                 "Pass --yes to confirm."
             )
-        prompts.confirm(
+        click.confirm(
             f"Delete every variable of the scope except {', '.join(sorted(variables))}?",
+            abort=True,
         )
 
     result = common.get_admin().environment_variables.set(

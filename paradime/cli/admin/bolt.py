@@ -16,7 +16,6 @@ from paradime.apis.bolt.types import (
 )
 from paradime.cli import console
 from paradime.cli.admin import common
-from paradime.cli.prompts import confirmed
 from paradime.tools.pydantic import BaseModel, StrictStr, ValidationError
 
 SCHEDULE_COLUMNS = ["Slug", "Name", "Schedule", "Environment", "Branch", "Suspended", "Updated"]
@@ -270,7 +269,7 @@ def update(
 
 @schedules.command()
 @click.argument("slug")
-@confirmed("Delete this schedule?")
+@click.confirmation_option(prompt="Delete this schedule?")
 @common.workspace_option
 @common.json_option
 @common.handle_admin_errors

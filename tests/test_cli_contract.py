@@ -1,6 +1,7 @@
 import os
 import sys
 from importlib.metadata import version
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -72,7 +73,7 @@ def test_bare_and_explicit_verbs(group, name, verb, monkeypatch):
     assert len(calls) == 2 and calls[0] == calls[1]
 
 
-@pytest.mark.parametrize("words", [("login",), ("auth", "login")])
+@pytest.mark.parametrize("words", [("auth", "login")])
 def test_private_credentials_and_logout(tmp_path, words):
     file = tmp_path / ".paradime/credentials"
     mask = os.umask(0)
@@ -103,9 +104,8 @@ def test_private_credentials_and_logout(tmp_path, words):
 @pytest.mark.parametrize(
     "args,flag",
     [
-        (["login"], "--with-token"),
+        (["auth", "login"], "--with-token"),
         (["auth", "login", "--with-token"], "--endpoint"),
-        (["admin", "users", "deactivate", "someone"], "--yes"),
         (["dinoai"], "--message"),
     ],
 )
@@ -153,7 +153,9 @@ def test_only_one_terminal_never_prompts(monkeypatch):
     monkeypatch.setattr(
         click.testing._NamedTextIOWrapper, "isatty", lambda stream: stream.name == "<stdin>"
     )
-    result = invoke("admin", "users", "deactivate", "someone", input="y\n")
+    (Path(os.environ["HOME"]) / ".paradime").mkdir()
+    (Path(os.environ["HOME"]) / ".paradime/credentials").touch()
+    result = invoke("auth", "logout", input="y\n")
     assert result.exit_code == 2 and "--yes" in result.stderr
 
 
@@ -170,14 +172,14 @@ def test_failed_replacement_keeps_original_and_cleans_temporary(tmp_path, monkey
 
     monkeypatch.setattr(Path, "replace", refuse)
     result = invoke(
-        "login", "--with-token", "--yes", "--endpoint", "example", input="prdm_wsp_test\n"
+        "auth", "login", "--with-token", "--yes", "--endpoint", "example", input="prdm_wsp_test\n"
     )
     assert result.exit_code == 1 and file.read_text() == "old"
     assert list(file.parent.iterdir()) == [file]
 
 
 def test_legacy_pair_and_overwrite_confirmation(tmp_path):
-    args = ["login", "--with-token", "--endpoint", "example"]
+    args = ["auth", "login", "--with-token", "--endpoint", "example"]
     result = invoke(*args, input="secret\nkey\n")
     assert result.exit_code == 0
     file = tmp_path / ".paradime/credentials"
@@ -187,3 +189,14 @@ def test_legacy_pair_and_overwrite_confirmation(tmp_path):
         result = invoke(*command, input="yes\n")
         assert result.exit_code == 2 and "--yes" in result.stderr
         assert file.read_text() == expected
+
+
+def test_piped_login(tmp_path):
+    file = tmp_path / ".paradime/credentials"
+    result = invoke("login", input="secret\nkey\nendpoint\n")
+    assert result.exit_code == 0 and "Enter API Key" in result.stdout
+    assert file.read_text() == "API_ENDPOINT=endpoint\nAPI_KEY=key\nAPI_SECRET=secret\n"
+    assert file.stat().st_mode & 0o777 == 0o600
+    assert invoke("login", input="n\n").exit_code == 1
+    assert invoke("login", input="y\nprdm_cmp_token\nuid\nendpoint\n").exit_code == 0
+    assert "WORKSPACE_UID=uid" in file.read_text()

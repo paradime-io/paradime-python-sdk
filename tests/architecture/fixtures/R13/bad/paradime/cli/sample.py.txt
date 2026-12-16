@@ -1,2 +1,5 @@
 click.prompt("Key")
 click.confirm("Delete?")
+@confirmed("Delete?")
+def delete():
+    pass

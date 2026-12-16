@@ -1323,3 +1323,11 @@ def test_bolt_schedules_config_duplicate_key_prints_no_value(fake_bolt: FakeBolt
     assert '--config has a duplicate key "name" at line 2, column 1.' in result.output
     assert "first-name" not in result.output and "second-name" not in result.output
     assert fake_bolt.calls == []
+
+
+@pytest.mark.parametrize("answer,status", [("y", 0), ("n", 1), ("", 1)])
+def test_piped_delete(fake_bolt, answer, status):
+    result = _run("bolt", "schedules", "delete", "nightly", input=answer + "\n")
+    assert result.exit_code == status
+    assert "Delete this schedule?" in result.stdout
+    assert len(fake_bolt.calls) == int(status == 0)

@@ -6,7 +6,6 @@ from paradime.apis.admin.environments.types import EnvironmentType
 from paradime.apis.admin.types import UNSET
 from paradime.cli import console
 from paradime.cli.admin import common
-from paradime.cli.prompts import confirmed
 
 TYPE_CHOICE = click.Choice(["SCHEDULER", "AGENT"], case_sensitive=False)
 
@@ -126,7 +125,7 @@ def _setting(value: Optional[str], clear: bool, option: str) -> Any:
 
 @environments.command()
 @click.argument("slug")
-@confirmed("Delete this environment?")
+@click.confirmation_option(prompt="Delete this environment?")
 @common.workspace_option
 @common.json_option
 @common.handle_admin_errors

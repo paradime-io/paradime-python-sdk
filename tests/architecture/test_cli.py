@@ -38,7 +38,7 @@ def test_planted(rule):
         "R3": 2,
         "R5": 4,
         "R12": 2,
-        "R13": 2,
+        "R13": 3,
         "R8": 3,
         "R10": 2,
         "R16": 2,
@@ -111,7 +111,7 @@ def grammar(root):
             "admin usage": "admin usage show",
             "admin setup-status": "admin setup-status show",
         }.get(path)
-        if verb and tree.get(verb) is cmd:
+        if verb and (tree.get(verb) is cmd or (path == "login" and verb in tree)):
             continue
         if (
             not re.fullmatch(r"[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)+", path)
@@ -424,6 +424,8 @@ def prompts(root):
     for path, owner, name, node, guards in calls(root):
         if not path.startswith("paradime/cli/"):
             continue
+        if name == "confirmed":
+            errors.append(path)
         if LEGACY_PROMPTS.get(path.removeprefix("paradime/cli/").removesuffix(".py")) == owner:
             continue
         if name == "prompts.confirm" or (path == "paradime/cli/prompts.py" and name == "confirm"):

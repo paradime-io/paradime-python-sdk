@@ -6,3 +6,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16 | #171 | lint-python-version | flake8 E231 inside an f-string failed only on Python 3.13 in CI | Before pushing | none | Manual | The difference comes from the interpreter running flake8; the guide now runs verify on the newest CI Python |
 | 2026-12-15 | 171 | compatibility | Global stream and prompt rules changed old commands | R8, R13 | output and prompts with legacy and new command fixtures | Automatic | |
+| 2026-12-15 | 171 | piped-answers | Pipes failed for login and admin confirmations | R13 | test_piped_login and test_piped_delete plus prompts | Automatic | |
