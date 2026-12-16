@@ -12,3 +12,7 @@ def load_credentials(path):
 
 def saved_login_exists():
     return dotenv_values(path, interpolate=False)
+
+def get_env_var_from_aliases():
+    if in_scoped_run():
+        raise ValueError("Scoped credentials missing")

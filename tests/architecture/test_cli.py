@@ -39,7 +39,7 @@ def test_planted(rule):
         "R3": 5,
         "R5": 14,
         "R19": 4,
-        "R11": 8,
+        "R11": 13,
         "R12": 4,
         "R13": 9,
         "R8": 7,
@@ -538,6 +538,29 @@ def forbidden_dotenv_reference(path, node):
     )
 
 
+def direct_run_token_read(node):
+    if isinstance(node, ast.Compare) and isinstance(node.ops[0], (ast.In, ast.NotIn)):
+        key = node.left
+    elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load):
+        key = node.slice
+    elif isinstance(node, ast.Call):
+        name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+        if name not in {"getenv", "get", "pop", "setdefault", "__getitem__", "__contains__"}:
+            return False
+        key = (
+            node.args[0]
+            if node.args
+            else next((kw.value for kw in node.keywords if kw.arg == "key"), None)
+        )
+    else:
+        return False
+    return (
+        isinstance(key, ast.Constant)
+        and isinstance(key.value, str)
+        and key.value.startswith("PARADIME_RUN_TOKEN")
+    )
+
+
 def dotenv_errors(root):
     allowed_calls = set()
     for path, owner, name, node, guards in calls(root):
@@ -562,16 +585,28 @@ def dotenv_errors(root):
         ):
             allowed_calls.add(node.func)
 
-    violations = set()
-    for path, tree in source_trees(root).items():
-        for node in ast.walk(tree):
-            if node not in allowed_calls and forbidden_dotenv_reference(path, node):
-                violations.add(f"{path}:{node.lineno} unapproved dotenv access")
     tree = source_trees(root).get(CLIENT)
     functions = (
         {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)} if tree else {}
     )
     scoped = functions.get("in_scoped_run")
+    allowed_reads = set(ast.walk(scoped)) if scoped else set()
+    violations = set()
+    for path, tree in source_trees(root).items():
+        for node in ast.walk(tree):
+            if node not in allowed_calls and forbidden_dotenv_reference(path, node):
+                violations.add(f"{path}:{node.lineno} unapproved dotenv access")
+            if node not in allowed_reads and direct_run_token_read(node):
+                violations.add(f"{path}:{node.lineno} run-token read outside in_scoped_run")
+
+    errors = functions.get("get_env_var_from_aliases")
+    if not errors or not any(
+        isinstance(node, ast.If)
+        and ast.unparse(node.test) == "in_scoped_run()"
+        and isinstance(node.body[0], ast.Raise)
+        for node in errors.body
+    ):
+        violations.add("get_env_var_from_aliases must guard the scoped error with in_scoped_run()")
     expected = {"'PARADIME_RUN_TOKEN' in os.environ", "'PARADIME_RUN_TOKEN_FILE' in os.environ"}
     if not scoped or not any(
         isinstance(node, ast.Return)
