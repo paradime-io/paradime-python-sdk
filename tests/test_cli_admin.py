@@ -499,6 +499,7 @@ def test_replace_from_stdin_needs_yes(fake_admin: FakeAdmin) -> None:
     assert [call["replace"] for call in fake_admin.environment_variables.set_calls] == [True]
 
 
+@pytest.mark.usefixtures("terminal")
 def test_replace_from_a_file_asks_on_a_terminal(
     fake_admin: FakeAdmin, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
@@ -988,6 +989,7 @@ commandConfigs:
     assert "commands" not in call
 
 
+@pytest.mark.usefixtures("terminal")
 def test_declining_the_schedule_delete_prompt_deletes_nothing(fake_bolt: FakeBolt) -> None:
     declined = _run("bolt", "schedules", "delete", "nightly", input="n\n")
 
@@ -1214,6 +1216,7 @@ def test_users_update_sends_the_new_role(fake_admin: FakeAdmin) -> None:
     assert '"accountType": "ANALYST"' in result.output
 
 
+@pytest.mark.usefixtures("terminal")
 def test_users_deactivate_asks_first(fake_admin: FakeAdmin) -> None:
     result = _run("users", "deactivate", "u1", input="n\n")
 

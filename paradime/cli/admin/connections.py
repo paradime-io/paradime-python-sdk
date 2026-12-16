@@ -7,6 +7,7 @@ from ruamel.yaml.error import YAMLError
 from paradime.apis.admin.connections.types import ConnectionScope, WarehouseAdapterInput
 from paradime.cli import console
 from paradime.cli.admin import common
+from paradime.cli.prompts import confirmed
 from paradime.tools.pydantic import ValidationError
 
 SCOPE_CHOICE = click.Choice(
@@ -242,7 +243,7 @@ def update(
 @scope_option
 @environment_option
 @click.option("--connection-id", default=None, help="Defaults to `default`.")
-@click.confirmation_option(prompt="Delete this connection?")
+@confirmed("Delete this connection?")
 @common.workspace_option
 @common.json_option
 @common.handle_admin_errors

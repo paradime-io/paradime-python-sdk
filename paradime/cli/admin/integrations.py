@@ -7,6 +7,7 @@ from ruamel.yaml.error import YAMLError
 from paradime.apis.admin.integrations.types import IntegrationConfigInput, IntegrationName
 from paradime.cli import console
 from paradime.cli.admin import common
+from paradime.cli.prompts import confirmed
 from paradime.tools.pydantic import BaseModel, ValidationError
 
 NAME_CHOICE = click.Choice(
@@ -127,7 +128,7 @@ def set_integration(config: TextIO, workspace_uid: Optional[str], as_json: bool)
 
 @integrations.command()
 @click.argument("name", type=NAME_CHOICE)
-@click.confirmation_option(prompt="Disconnect this integration?")
+@confirmed("Disconnect this integration?")
 @common.workspace_option
 @common.json_option
 @common.handle_admin_errors

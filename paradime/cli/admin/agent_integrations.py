@@ -5,6 +5,7 @@ import click
 from paradime.apis.admin.integrations.types import AgentIntegrationName
 from paradime.cli import console
 from paradime.cli.admin import common
+from paradime.cli.prompts import confirmed
 
 NAME_CHOICE = click.Choice(
     [name.value for name in AgentIntegrationName if name != AgentIntegrationName.UNKNOWN],
@@ -56,7 +57,7 @@ def list_agent_integrations(
 
 @agent_integrations.command()
 @click.argument("name", type=NAME_CHOICE)
-@click.confirmation_option(prompt="Disconnect this agent integration?")
+@confirmed("Disconnect this agent integration?")
 @common.workspace_option
 @common.json_option
 @common.handle_admin_errors

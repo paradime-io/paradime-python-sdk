@@ -5,6 +5,7 @@ import click
 from paradime.apis.admin.users.types import UserAccountType
 from paradime.cli import console
 from paradime.cli.admin import common
+from paradime.cli.prompts import confirmed
 
 ACCOUNT_TYPE_CHOICE = click.Choice(
     [
@@ -70,7 +71,7 @@ def update(uid: str, account_type: str, workspace_uid: Optional[str], as_json: b
 
 @users.command()
 @click.argument("uid")
-@click.confirmation_option(prompt="Deactivate this user?")
+@confirmed("Deactivate this user?")
 @common.workspace_option
 @common.json_option
 @common.handle_admin_errors

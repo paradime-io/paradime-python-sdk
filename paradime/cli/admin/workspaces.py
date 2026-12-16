@@ -6,6 +6,7 @@ from paradime.apis.admin.exception import AdminNotFoundException
 from paradime.apis.admin.types import UNSET
 from paradime.cli import console
 from paradime.cli.admin import common
+from paradime.cli.prompts import confirmed
 
 WORKSPACE_COLUMNS = ["UID", "Name", "dbt version", "Default branch", "Created"]
 WORKSPACE_FIELDS = ["uid", "name", "dbt_version", "default_branch", "created_at"]
@@ -127,7 +128,7 @@ def _branch(branch: Optional[str], clear: bool, option: str) -> Any:
 
 @workspaces.command()
 @click.argument("uid")
-@click.confirmation_option(prompt="Delete this workspace?")
+@confirmed("Delete this workspace?")
 @common.json_option
 @common.handle_admin_errors
 def delete(uid: str, as_json: bool) -> None:

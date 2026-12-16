@@ -865,6 +865,7 @@ def test_cli_integrations_disconnect_takes_a_new_name(monkeypatch: pytest.Monkey
 @pytest.mark.parametrize(
     "group, name", [("integrations", "OMNI"), ("agent-integrations", "NOTION")]
 )
+@pytest.mark.usefixtures("terminal")
 def test_cli_disconnect_asks_first_and_refuses_unknown(group: str, name: str) -> None:
     declined = CliRunner().invoke(admin_cli, [group, "disconnect", name], input="n\n")
     unknown = CliRunner().invoke(admin_cli, [group, "disconnect", "UNKNOWN", "--yes"])
