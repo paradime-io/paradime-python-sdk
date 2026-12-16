@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 NAMES = "script dependencies grammar aliases handover module agent output colour permissions reader environment prompts comments rules ledger baseline".split()
 CHECKS = {f"R{i}": name for i, name in enumerate(NAMES, 1)}
+CHECKS["R19"] = "metadata_contract"
 
 
 @pytest.mark.parametrize("rule", CHECKS)
@@ -37,6 +38,7 @@ def test_planted(rule):
     assert len(violations) == {
         "R3": 5,
         "R5": 8,
+        "R19": 4,
         "R12": 3,
         "R13": 6,
         "R8": 7,
@@ -237,7 +239,7 @@ def handover(root):
             owner == "probe"
             and name == "subprocess.Popen"
             and "stdin=subprocess.DEVNULL" in text
-            and ast.unparse(argv) == "[native_path, '__paradime-metadata']"
+            and ast.unparse(argv) == "[native_path, METADATA_COMMAND]"
             and marker
             and (
                 len(env.keys) == 1
@@ -559,11 +561,10 @@ def rules(root):
         seen.add(rule)
         if mode == "Manual" and check and rule not in CHECKS:
             continue
-        if (
-            mode != "Checked"
-            or rule not in CHECKS
-            or check != f"tests/architecture/test_cli.py::{CHECKS[rule]}"
-        ):
+        expected = [f"tests/architecture/test_cli.py::{CHECKS.get(rule)}"]
+        if rule == "R19":
+            expected.append("tests/test_cli_metadata.py")
+        if mode != "Checked" or rule not in CHECKS or check.split(", ") != expected:
             errors.append(rule)
     errors.extend(set(CHECKS) - seen)
     for file in (root / "tests/architecture").rglob("test*.py"):
@@ -632,3 +633,61 @@ def baseline(root):
             if Counter(items) - Counter(previous.get(rule, [])) or rule not in previous:
                 errors.append(rule)
     return errors
+
+
+def metadata_contract(root):
+    path = root / "paradime/cli/contract.py"
+    if root != ROOT:
+        path = path.with_suffix(".py.txt")
+    if not path.exists():
+        return ["Missing CLI contract"]
+    values = runpy.run_path(str(path))
+    expected = {"METADATA_COMMAND": "__paradime-metadata", "CONTRACT_VERSION": "1.0"}
+    errors = [key for key, value in expected.items() if values.get(key) != value]
+    for module, function in (("cli", "cli"), ("handover", "main")):
+        source = path.with_name(module + ".py" + ("" if root == ROOT else ".txt"))
+        if not source.exists() or not metadata_guard(ast.parse(source.read_text()), function):
+            errors.append(f"{module}.py must guard {function} with the imported METADATA_COMMAND")
+    return errors
+
+
+def metadata_guard(tree, function):
+    imported = any(
+        isinstance(node, ast.ImportFrom)
+        and node.module == "paradime.cli.contract"
+        and any(alias.name == "METADATA_COMMAND" and not alias.asname for alias in node.names)
+        for node in tree.body
+    )
+    if not imported:
+        return False
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef) or node.name != function:
+            continue
+        for statement in node.body:
+            if isinstance(statement, ast.If):
+                test = ast.unparse(statement.test)
+                if function == "cli" and test in (
+                    "ctx.invoked_subcommand in ('agent', METADATA_COMMAND)",
+                    "ctx.invoked_subcommand == METADATA_COMMAND",
+                ):
+                    return isinstance(statement.body[0], ast.Return)
+                if function == "main" and "sys.argv[1:] != [METADATA_COMMAND]" in conditions(
+                    [test]
+                ):
+                    return any(
+                        isinstance(child, ast.For) and ast.unparse(child.iter) == "candidates()"
+                        for child in statement.body
+                    )
+            if any(
+                isinstance(child, ast.Call)
+                and ast.unparse(child.func)
+                in (
+                    "candidates",
+                    "get_credentials_path",
+                    "load_credentials",
+                    "check_for_new_version",
+                )
+                for child in ast.walk(statement)
+            ):
+                return False
+    return False

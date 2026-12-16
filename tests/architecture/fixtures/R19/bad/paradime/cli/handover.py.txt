@@ -1,0 +1,7 @@
+from paradime.cli.contract import METADATA_COMMAND
+
+
+def main():
+    if not depth and sys.argv[1:] != ["__paradime-metadata"]:
+        for candidate in candidates():
+            probe(candidate)

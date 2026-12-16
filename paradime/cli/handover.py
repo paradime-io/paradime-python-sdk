@@ -14,6 +14,8 @@ from pathlib import Path
 import click
 from packaging.version import Version
 
+from paradime.cli.contract import CONTRACT_VERSION, METADATA_COMMAND
+
 WINDOWS = sys.platform == "win32"
 MINIMUM_VERSION = Version("0.1.0")
 METADATA_LIMIT = 65536
@@ -76,7 +78,7 @@ def probe(native_path: Path) -> bytes:
     data = bytearray()
     if native_path.is_absolute():
         with subprocess.Popen(
-            [native_path, "__paradime-metadata"],
+            [native_path, METADATA_COMMAND],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -114,7 +116,7 @@ def compatible_version(native_path: Path) -> bool:
     if not trusted(native_path) or not trusted(native_path.parent):
         return False
     info = native_path.stat()
-    key = f"{native_path}:{info.st_mtime_ns}:{info.st_size}:1:{MINIMUM_VERSION}"
+    key = f"{native_path}:{info.st_mtime_ns}:{info.st_size}:{CONTRACT_VERSION}:{MINIMUM_VERSION}"
     digest = hashlib.sha256(os.fsencode(key)).hexdigest()
     cache = Path.home() / ".paradime" / "cache" / "native" / digest
     try:
@@ -141,7 +143,7 @@ def check_metadata(native_path: Path) -> bool:
             isinstance(metadata, dict)
             and metadata.get("program") == "paradime"
             and isinstance(metadata.get("contract_version"), str)
-            and Version(metadata["contract_version"]).major == 1
+            and Version(metadata["contract_version"]).major == Version(CONTRACT_VERSION).major
             and isinstance(metadata.get("version"), str)
             and Version(metadata["version"]) >= MINIMUM_VERSION
         )
@@ -159,7 +161,7 @@ def launch(path: Path, args: list[str], env: dict[str, str]) -> None:
 
 def main() -> None:
     depth = os.getenv("PARADIME_CLI_DEPTH")
-    if not depth:
+    if not depth and sys.argv[1:] != [METADATA_COMMAND]:
         seen = set()
         for candidate in candidates():
             try:
