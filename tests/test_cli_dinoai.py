@@ -201,7 +201,6 @@ def test_a_new_session_gets_the_model_family_and_shows_its_warning(
     recorded = Console(record=True, width=200)
     monkeypatch.setattr(cli_console, "console", recorded)
     monkeypatch.setattr(dinoai_cli, "_poll", lambda *args, **kwargs: DinoaiAgentRunStatus.COMPLETED)
-    monkeypatch.setattr(cli_console, "err_console", recorded)
     agents = TriggeringAgents([_run("COMPLETED")], warning="Unknown model family 'fast'.")
 
     dinoai_cli._send(

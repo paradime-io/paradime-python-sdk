@@ -39,7 +39,7 @@ def test_planted(rule):
         "R5": 6,
         "R12": 2,
         "R13": 3,
-        "R8": 3,
+        "R8": 4,
         "R10": 2,
         "R16": 2,
     }.get(rule, 1)
@@ -296,6 +296,8 @@ def output(root):
             or "err=True" in text
             or name.startswith(("err_console.", "sys.stderr."))
         )
+        if printing and stderr and owner in ("info", "success", "warning", "debug"):
+            errors.append(f"{path} {owner} {text}")
         if printing and not stderr and owner == "error":
             errors.append(f"{path} {owner} {text}")
         if re.search(noise, text + " " + owner if printing else name, re.I):

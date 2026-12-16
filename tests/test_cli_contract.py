@@ -200,3 +200,47 @@ def test_piped_login(tmp_path):
     assert invoke("login", input="n\n").exit_code == 1
     assert invoke("login", input="y\nprdm_cmp_token\nuid\nendpoint\n").exit_code == 0
     assert "WORKSPACE_UID=uid" in file.read_text()
+
+
+@pytest.mark.parametrize(
+    "command,expected",
+    [("power-bi-refresh", "sales: OK"), ("sftp-get", "Downloaded 1"), ("sftp-put", "Uploaded 1")],
+)
+def test_integration_streams(monkeypatch, command, expected):
+    from types import SimpleNamespace
+
+    from paradime.cli.integrations import power_bi, sftp
+
+    monkeypatch.setattr(
+        power_bi,
+        "trigger_power_bi_refreshes",
+        lambda **kw: [SimpleNamespace(dataset_name="sales", status="OK", is_failure=False)],
+    )
+    monkeypatch.setattr(sftp, "_build_connection", lambda **kw: SimpleNamespace(host="host"))
+    monkeypatch.setattr(sftp, "get_files", lambda *args, **kw: ["file"])
+    monkeypatch.setattr(sftp, "put_files", lambda *args, **kw: ["file"])
+    args = ["--host", "host", "--user", "u", "--remote-path", "/"]
+    if command == "power-bi-refresh":
+        args = "--client-id c --tenant-id t --client-secret s --group-id g --dataset-names sales".split()
+    elif command == "sftp-put":
+        args += ["--local-pattern", "file"]
+    result = invoke("run", command, *args)
+    assert result.exit_code == 0, result.exception
+    assert expected in result.stdout and not result.stderr
+
+
+def test_artifact_streams(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from paradime.cli import bolt
+
+    client = SimpleNamespace(
+        timeout=1, bolt=SimpleNamespace(get_latest_artifact_url=lambda **kw: "url")
+    )
+    monkeypatch.setattr(bolt, "get_cli_client_or_exit", lambda: client)
+    monkeypatch.setattr(bolt, "download", lambda *args, **kw: SimpleNamespace(text="content"))
+    result = invoke("bolt", "artifact", "--slug", "daily", "--output-path", str(tmp_path))
+    assert result.exit_code == 0, result.output
+    assert (
+        "Downloading" in result.stdout and "Artifact saved" in result.stdout and not result.stderr
+    )

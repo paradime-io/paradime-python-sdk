@@ -63,17 +63,17 @@ _LOG_LEVEL = os.environ.get("PARADIME_LOG_LEVEL", "info").lower()
 
 def info(message: str) -> None:
     """Dim informational line — background process noise."""
-    err_console.print(f"[muted]ℹ[/]  {message}", highlight=False)
+    console.print(f"[muted]ℹ[/]  {message}", highlight=False)
 
 
 def success(message: str) -> None:
     """Green success confirmation."""
-    err_console.print(f"[success]✓[/]  {message}")
+    console.print(f"[success]✓[/]  {message}")
 
 
 def warning(message: str) -> None:
     """Yellow warning — non-fatal, worth reading."""
-    err_console.print(f"[warning]⚠[/]  {message}")
+    console.print(f"[warning]⚠[/]  {message}")
 
 
 def error(message: str, *, exit_code: int | None = None) -> None:
@@ -86,7 +86,7 @@ def error(message: str, *, exit_code: int | None = None) -> None:
 def debug(message: str) -> None:
     """Only shown when PARADIME_LOG_LEVEL=debug."""
     if _LOG_LEVEL == "debug":
-        err_console.print(f"[muted]  {message}[/]")
+        console.print(f"[muted]  {message}[/]")
 
 
 def is_debug() -> bool:
@@ -170,7 +170,7 @@ def spinner(message: str) -> Generator[Status, None, None]:
             status.update("Waiting for completion…")
         success("Sync complete.")
     """
-    with err_console.status(f"[muted]{message}[/]", spinner="dots") as status:
+    with console.status(f"[muted]{message}[/]", spinner="dots") as status:
         yield status
 
 

@@ -862,7 +862,7 @@ def test_bolt_schedules_delete_reports_the_deleted_slug(fake_bolt: FakeBolt, as_
     if as_json:
         assert json.loads(result.output) == {"deletedSlug": "nightly"}
     else:
-        assert "Deleted schedule nightly." in result.output
+        assert "Deleted schedule nightly." in result.stdout and not result.stderr
     assert fake_bolt.calls == [{"method": "delete", "slug": "nightly", "workspace_uid": None}]
 
 
@@ -1331,3 +1331,8 @@ def test_piped_delete(fake_bolt, answer, status):
     assert result.exit_code == status
     assert "Delete this schedule?" in result.stdout
     assert len(fake_bolt.calls) == int(status == 0)
+
+
+def test_admin_streams(fake_admin):
+    result = _run("env-vars", "set", "KEY", input="value\n")
+    assert result.exit_code == 0 and "Changed KEY" in result.stdout and not result.stderr
