@@ -471,6 +471,8 @@ def reader(root):
         if path != CLIENT and key.removeprefix("PARADIME_") in KEYS
     ]
     for path, owner, name, node, guards in calls(root):
+        if path == CLIENT and owner == "saved_login_exists" and name == "dotenv_values":
+            continue
         if name.split(".")[-1] in ("load_dotenv", "dotenv_values"):
             if path != CLIENT or "personal_credentials_enabled()" not in conditions(guards):
                 errors.append(f"{path} {name} must guard personal credentials")

@@ -41,3 +41,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | scoped-run-trust | private-group-install | A pip install under umask 002 made a private group installation unusable | R5 | handover, test_private_group_install_is_trusted and test_unsafe_install_is_refused | Automatic | |
 | 2026-12-15 | #174 | primary-gid | An empty member list hid accounts sharing the primary GID | R5 | test_private_group_requires_exclusive_primary_gid covers shared primary groups, root and lookup failures | Automatic | |
 | 2026-12-15 | #174 | ancestor-trust | A writable grandparent could replace the binary directory | R5 | test_untrusted_grandparent_prevents_handover and test_cached_binary_loses_trust_when_ancestor_changes | Automatic | |
+| 2026-12-15 | #174 | login-status | Scoped status ignored saved credentials | R11 | test_scoped_login_status_and_overwrite_check | Automatic | |

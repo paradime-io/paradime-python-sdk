@@ -49,15 +49,17 @@ def test_personal_credentials_stay_out_of_scoped_runs(saved_credentials, monkeyp
 
 
 @pytest.mark.parametrize("key", ["PARADIME_RUN_TOKEN", "PYTHON_DOTENV_DISABLED"])
-def test_scoped_status_does_not_read_saved_login(saved_credentials, monkeypatch, key):
+def test_scoped_login_status_and_overwrite_check(saved_credentials, monkeypatch, key):
     monkeypatch.setenv(key, "1")
-
-    def forbidden(*args, **kwargs):
-        pytest.fail("Scoped status read the personal file")
-
-    monkeypatch.setattr(client, "dotenv_values", forbidden)
+    before = saved_credentials.read_bytes()
+    assert client.saved_login_exists()
     result = CliRunner().invoke(cli, ["auth", "status"])
-    assert result.exit_code == 1 and "No saved credentials" in result.stderr
+    assert result.exit_code == 0 and result.stdout == "SDK credentials saved.\n"
+    declined = CliRunner().invoke(cli, ["login"], input="n\n")
+    assert declined.exit_code == 1
+    assert "overwrite existing credentials" in declined.stdout
+    assert saved_credentials.read_bytes() == before
+    assert not set(PERSONAL).intersection(os.environ)
 
 
 @pytest.mark.parametrize("disabled", [None, "", "0", "false", "no"])

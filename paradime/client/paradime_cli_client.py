@@ -99,15 +99,13 @@ def load_credentials(path: Path) -> None:
 
 
 def saved_login_exists() -> bool:
-    if personal_credentials_enabled():
-        path = get_credentials_path()
-        if path.is_file():
-            values = dotenv_values(path, interpolate=False)
-            return all(
-                values.get(key) or values.get("PARADIME_" + key)
-                for key in ("API_SECRET", "API_ENDPOINT")
-            )
-    return False
+    path = get_credentials_path()
+    if not path.is_file():
+        return False
+    values = dotenv_values(path, interpolate=False)
+    return all(
+        values.get(key) or values.get("PARADIME_" + key) for key in ("API_SECRET", "API_ENDPOINT")
+    )
 
 
 def save_credentials(path: Path, values: dict[str, str]) -> None:
