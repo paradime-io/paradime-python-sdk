@@ -22,3 +22,6 @@ def compatible_version(path):
     if cache.read_bytes()==b"incompatible" and time.time()-cache.stat().st_mtime<86400:
         return False
     return check_metadata(path)
+def main():
+    if not WINDOWS:
+        candidates()

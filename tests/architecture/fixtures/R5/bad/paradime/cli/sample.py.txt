@@ -26,3 +26,5 @@ def check_metadata(path):
 
 def compatible_version(path):
     return cache.read_bytes()==b"yes"
+def main():
+    candidates()

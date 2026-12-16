@@ -1,6 +1,5 @@
 import hashlib
 import json
-import ntpath
 import os
 import selectors
 import subprocess
@@ -33,20 +32,13 @@ def program_path(path: Path) -> Path:
     return path
 
 
-def same_program(first: Path, second: Path) -> bool:
-    left, right = program_path(first), program_path(second)
-    if WINDOWS and ntpath.normcase(str(left.resolve())) == ntpath.normcase(str(right.resolve())):
-        return True
-    return left.exists() and right.exists() and left.samefile(right)
-
-
 def candidates() -> Iterator[Path]:
     override = Path(os.getenv("PARADIME_NATIVE", ""))
     if override.is_absolute():
-        yield program_path(override)
+        yield override
     try:
         package = distribution("paradime-native")
-        yield program_path(Path(str(package.locate_file("paradime_native/bin/paradime"))))
+        yield Path(str(package.locate_file("paradime_native/bin/paradime")))
     except PackageNotFoundError:
         pass
     yield from path_candidates("paradime")
@@ -60,18 +52,8 @@ def path_candidates(name: str) -> Iterator[Path]:
 
 
 def trusted(path: Path) -> bool:
-    if sys.platform == "win32":
-        from paradime.cli.windows import trusted_owner
-
-        return trusted_owner(path)
     details = path.stat()
     return details.st_uid in (0, os.getuid()) and not details.st_mode & 0o022
-
-
-def system_environment() -> dict[str, str]:
-    if sys.platform == "win32":
-        return {"SYSTEMROOT": os.environ["SYSTEMROOT"]}
-    return {}
 
 
 def probe(native_path: Path) -> bytes:
@@ -83,19 +65,10 @@ def probe(native_path: Path) -> bytes:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            env={"PARADIME_CLI_DEPTH": "1", **system_environment()},
+            env={"PARADIME_CLI_DEPTH": "1"},
         ) as child:
             try:
                 assert child.stdout is not None
-                if sys.platform == "win32":
-                    from paradime.cli.windows import read_pipe
-
-                    result = read_pipe(child.stdout, deadline, METADATA_LIMIT)
-                    return (
-                        result
-                        if child.wait(timeout=max(0, deadline - time.monotonic())) == 0
-                        else b""
-                    )
                 with selectors.DefaultSelector() as selector:
                     selector.register(child.stdout, selectors.EVENT_READ)
                     while len(data) <= METADATA_LIMIT and time.monotonic() < deadline:
@@ -173,7 +146,7 @@ def launch(path: Path, args: list[str], env: dict[str, str]) -> None:
 
 def main() -> None:
     depth = os.getenv("PARADIME_CLI_DEPTH")
-    if not depth and sys.argv[1:] != [METADATA_COMMAND]:
+    if not WINDOWS and not depth and sys.argv[1:] != [METADATA_COMMAND]:
         seen = set()
         for candidate in candidates():
             try:
@@ -186,7 +159,7 @@ def main() -> None:
                 native_path = candidate.resolve(strict=True)
                 if (
                     native_path in seen
-                    or same_program(native_path, Path(sys.argv[0]))
+                    or native_path.samefile(sys.argv[0])
                     or not os.access(native_path, os.X_OK)
                     or not trusted(native_path)
                     or not trusted(native_path.parent)

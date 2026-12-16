@@ -28,3 +28,5 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #170 | credentials-target | Login replaced symlinks and failed on bind mounts | R10 | permissions, test_legacy_login_preserves_symlink and test_legacy_login_bound_file | Automatic | |
 | 2026-12-15 | #170 | safe-path-leak | Handover exported an interpreter setting to all descendants | R5 | handover and test_handover_preserves_python_path_policy | Automatic | |
 | 2026-12-15 | #170 | probe-recovery | Timeouts and failed launches suppressed later handovers | R5 | handover, test_slow_first_probe_recovers, test_transient_probe_result_is_not_cached and test_negative_cache_expires_after_one_day | Automatic | |
+| 2026-12-15 | #170 | windows-discovery | The SDK attempted an unsupported Windows handover | R5 | handover and test_windows_runs_sdk_without_native_discovery | Automatic | |
+| 2026-12-15 | #170 | windows-probes | Other Windows SDK executables were probed and required unused trust code | R5 | Windows candidate rejection fixture and test_windows_runs_sdk_without_native_discovery | Automatic | |

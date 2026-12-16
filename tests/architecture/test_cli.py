@@ -37,7 +37,7 @@ def test_planted(rule):
     violations = check(fixtures / "bad")
     assert len(violations) == {
         "R3": 5,
-        "R5": 10,
+        "R5": 11,
         "R19": 4,
         "R12": 3,
         "R13": 8,
@@ -210,6 +210,8 @@ def probe_cache_errors(root):
 def handover(root):
     errors = probe_cache_errors(root)
     for path, owner, name, node, guards in calls(root):
+        if name == "candidates" and owner == "main" and "not WINDOWS" not in conditions(guards):
+            errors.append("Native discovery on Windows")
         if not re.fullmatch(
             r"launch|(?:subprocess\.)?(?:run|call|check_call|check_output|Popen)|(?:os\.)?(?:system|exec\w+|spawn\w+)",
             name,
@@ -261,10 +263,7 @@ def handover(root):
             and "stdin=subprocess.DEVNULL" in text
             and ast.unparse(argv) == "[native_path, METADATA_COMMAND]"
             and marker
-            and (
-                len(env.keys) == 1
-                or (len(env.keys) == 2 and ast.unparse(env.values[1]) == "system_environment()")
-            )
+            and len(env.keys) == 1
             and "native_path.is_absolute()" in conditions(guards)
         ):
             continue
@@ -466,7 +465,7 @@ def environment(root):
     for path, key in env_reads(root):
         if key.endswith("_DEPTH") and key.startswith("PARADIME_") and key != "PARADIME_CLI_DEPTH":
             errors.append(f"{path} {key}")
-        if path == "paradime/cli/handover.py" and key in ("PATH", "SYSTEMROOT"):
+        if path == "paradime/cli/handover.py" and key == "PATH":
             continue
         if path.startswith("paradime/cli/") or path in (
             CLIENT,
