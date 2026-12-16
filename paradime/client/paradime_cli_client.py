@@ -1,13 +1,15 @@
 import errno
+import io
 import logging
 import os
 import secrets
 import stat
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Iterator, List, Optional
 
 from dotenv import dotenv_values, load_dotenv
+from dotenv.parser import Binding, parse_stream
 
 from paradime.client.paradime_client import Paradime
 
@@ -58,6 +60,13 @@ def get_env_var_from_aliases(
     if value:
         return value
 
+    if "PARADIME_RUN_TOKEN" in os.environ:
+        raise ValueError(
+            f"{env_var_aliases[0]} environment variable is not set. "
+            "The saved login is not used in a run-token environment. "
+            "Check the credentials supplied to this run."
+        )
+
     raise ValueError(
         f"{env_var_aliases[0]} environment variable is not set! To fix this either: \n"
         f" 1. Export the environment variable (export {env_var_aliases[0]}=...) or, \n"
@@ -81,8 +90,23 @@ def get_optional_env_var_from_aliases(
     return None
 
 
+def parse_env_input(content: str) -> Iterator[Binding]:
+    return parse_stream(io.StringIO(content))
+
+
+def personal_credentials_enabled() -> bool:
+    disabled = os.getenv("PYTHON_DOTENV_DISABLED", "").casefold()
+    return "PARADIME_RUN_TOKEN" not in os.environ and disabled not in {
+        "1",
+        "true",
+        "t",
+        "yes",
+        "y",
+    }
+
+
 def load_credentials(path: Path) -> None:
-    if path.is_file():
+    if personal_credentials_enabled() and path.is_file():
         load_dotenv(dotenv_path=path)
 
 

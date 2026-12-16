@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import selectors
+import stat
 import subprocess
 import sys
 import tempfile
@@ -51,9 +52,40 @@ def path_candidates(name: str) -> Iterator[Path]:
             yield program_path(directory / name)
 
 
-def trusted(path: Path) -> bool:
+def private_primary_group(gid: int) -> bool:
+    try:
+        import grp
+        import pwd
+
+        user = pwd.getpwuid(os.getuid())
+        if user.pw_uid == 0 or gid != user.pw_gid:
+            return False
+        group = grp.getgrgid(gid)
+        return (
+            group.gr_name == user.pw_name
+            and all(member == user.pw_name for member in group.gr_mem)
+            and not any(
+                account.pw_gid == gid and account.pw_uid != user.pw_uid
+                for account in pwd.getpwall()
+            )
+        )
+    except (ImportError, KeyError, OSError, RuntimeError, MemoryError):
+        return False
+
+
+def trusted_entry(path: Path) -> bool:
     details = path.stat()
-    return details.st_uid in (0, os.getuid()) and not details.st_mode & 0o022
+    if details.st_uid not in (0, os.getuid()) or details.st_mode & stat.S_IWOTH:
+        return False
+    return not details.st_mode & stat.S_IWGRP or private_primary_group(details.st_gid)
+
+
+def trusted(path: Path) -> bool:
+    return (
+        path.is_absolute()
+        and trusted_entry(path)
+        and all(trusted_entry(parent) for parent in path.parents)
+    )
 
 
 def probe(native_path: Path) -> bytes:
@@ -87,7 +119,7 @@ def probe(native_path: Path) -> bytes:
 
 
 def compatible_version(native_path: Path) -> bool:
-    if not trusted(native_path) or not trusted(native_path.parent):
+    if not trusted(native_path):
         return False
     info = native_path.stat()
     key = f"{native_path}:{info.st_mtime_ns}:{info.st_size}:{CONTRACT_VERSION}:{MINIMUM_VERSION}"
@@ -150,11 +182,7 @@ def main() -> None:
         seen = set()
         for candidate in candidates():
             try:
-                if (
-                    not candidate.is_absolute()
-                    or not candidate.is_file()
-                    or not trusted(candidate.parent)
-                ):
+                if not candidate.is_absolute() or not candidate.is_file():
                     continue
                 native_path = candidate.resolve(strict=True)
                 if (
@@ -162,7 +190,7 @@ def main() -> None:
                     or native_path.samefile(sys.argv[0])
                     or not os.access(native_path, os.X_OK)
                     or not trusted(native_path)
-                    or not trusted(native_path.parent)
+                    or (native_path != candidate and not trusted(candidate.parent))
                 ):
                     continue
                 seen.add(native_path)
@@ -172,7 +200,12 @@ def main() -> None:
                     marker in header for marker in (b"paradime.cli", b"paradime-io", b"-m paradime")
                 ):
                     continue
-                if not depth and native_path.is_absolute() and compatible_version(native_path):
+                if (
+                    not depth
+                    and native_path.is_absolute()
+                    and compatible_version(native_path)
+                    and trusted(native_path)
+                ):
                     launch(
                         native_path,
                         sys.argv[1:],

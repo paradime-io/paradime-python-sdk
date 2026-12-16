@@ -1,12 +1,11 @@
-import io
 import re
 from typing import Dict, Optional, TextIO, Tuple
 
 import click
-from dotenv.parser import parse_stream
 
 from paradime.cli import console
 from paradime.cli.admin import common
+from paradime.client.paradime_cli_client import parse_env_input
 
 NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 VALUES_ON_COMMAND_LINE = (
@@ -164,7 +163,7 @@ def _single_value(content: str) -> str:
 def _dotenv(content: str) -> Dict[str, str]:
     variables: Dict[str, str] = {}
     missing = []
-    for binding in parse_stream(io.StringIO(content)):
+    for binding in parse_env_input(content):
         if binding.error:
             raise click.UsageError(
                 f"Line {binding.original.line} is not NAME=VALUE: "

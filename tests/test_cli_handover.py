@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 from importlib.metadata import version
 from pathlib import Path
 
@@ -9,6 +10,15 @@ import pytest
 SCRIPT = Path(sys.executable).with_name("paradime")
 META = {"program": "paradime", "contract_version": "1.0", "version": "0.1.0"}
 ARGS = ["bolt", "run", "two words", "--", "--json"]
+
+
+@pytest.fixture
+def tmp_path():
+    """Native discovery rejects shared temporary directories, including sticky /tmp."""
+    base = Path.home() / "tmp"
+    base.mkdir(mode=0o700, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=base) as directory:
+        yield Path(directory)
 
 
 @pytest.fixture
@@ -338,3 +348,132 @@ def test_empty_ctl_override_uses_path(environment, tmp_path):
     result = invoke(dict(environment, PARADIME_CTL=""), "agent", "session", "list")
     assert result.returncode == 23, result.stderr
     assert json.loads(result.stdout)[0] == ["session", "list"]
+
+
+@pytest.mark.parametrize("members", [[], ["owner"]])
+def test_private_group_install_is_trusted(tmp_path, monkeypatch, members):
+    import grp
+    import pwd
+    from types import SimpleNamespace
+
+    from paradime.cli import handover
+
+    folder = tmp_path / "bin"
+    path = folder / "paradime"
+    executable(path)
+    for target in (path, folder):
+        target.chmod(0o775)
+    gid = path.stat().st_gid
+    monkeypatch.setenv("HOME", str(tmp_path))
+    me = SimpleNamespace(pw_name="owner", pw_uid=1001, pw_gid=gid)
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: me)
+    monkeypatch.setattr(pwd, "getpwall", lambda: [me])
+    monkeypatch.setattr(
+        grp, "getgrgid", lambda gid: SimpleNamespace(gr_name="owner", gr_mem=members)
+    )
+    assert handover.compatible_version(path)
+    members.append("other")
+    assert not handover.compatible_version(path)
+
+
+@pytest.mark.parametrize(
+    "mode,primary,name,members",
+    [
+        (0o775, True, "owner", ["other"]),
+        (0o775, True, "owner", ["owner", "other"]),
+        (0o775, True, "shared", []),
+        (0o775, False, "owner", []),
+        (0o777, True, "owner", []),
+        (0o757, True, "owner", []),
+        (0o775, True, None, []),
+    ],
+)
+def test_unsafe_install_is_refused(tmp_path, monkeypatch, mode, primary, name, members):
+    import grp
+    import pwd
+    from types import SimpleNamespace
+
+    from paradime.cli import handover
+
+    path = tmp_path / "native"
+    path.touch()
+    path.chmod(mode)
+    gid = path.stat().st_gid
+
+    def lookup(group_id):
+        if name is None:
+            raise KeyError(group_id)
+        return SimpleNamespace(gr_name=name, gr_mem=members)
+
+    monkeypatch.setattr(
+        pwd,
+        "getpwuid",
+        lambda uid: SimpleNamespace(
+            pw_name="owner", pw_uid=1001, pw_gid=gid if primary else gid + 1
+        ),
+    )
+    monkeypatch.setattr(grp, "getgrgid", lookup)
+    assert not handover.trusted_entry(path)
+
+
+@pytest.mark.parametrize(
+    "reason", ["other-primary", "root", "missing-user", "lookup-error", "memory-error"]
+)
+def test_private_group_requires_exclusive_primary_gid(tmp_path, monkeypatch, reason):
+    import grp
+    import pwd
+    from types import SimpleNamespace
+
+    from paradime.cli import handover
+
+    path = tmp_path / "native"
+    path.touch()
+    path.chmod(0o775)
+    uid = 0 if reason == "root" else 1001
+    gid = 0 if reason == "root" else path.stat().st_gid
+    name = "root" if reason == "root" else "owner"
+    me = SimpleNamespace(pw_uid=uid, pw_gid=gid, pw_name=name)
+
+    def user_lookup(user_id):
+        if reason == "missing-user":
+            raise KeyError(user_id)
+        return me
+
+    def accounts():
+        if reason == "memory-error":
+            raise MemoryError
+        if reason == "lookup-error":
+            raise RuntimeError("unavailable")
+        return [
+            me,
+            SimpleNamespace(pw_uid=4242, pw_gid=gid if reason == "other-primary" else gid + 1),
+        ]
+
+    monkeypatch.setattr(pwd, "getpwuid", user_lookup)
+    monkeypatch.setattr(pwd, "getpwall", accounts)
+    monkeypatch.setattr(grp, "getgrgid", lambda group_id: SimpleNamespace(gr_name=name, gr_mem=[]))
+    if reason == "root":
+        monkeypatch.setattr(handover.os, "getuid", lambda: 0)
+        path = SimpleNamespace(stat=lambda: SimpleNamespace(st_uid=0, st_gid=0, st_mode=0o775))
+    assert not handover.trusted_entry(path)
+
+
+@pytest.mark.parametrize("mode", [0o777, 0o1777])
+def test_untrusted_grandparent_prevents_handover(tmp_path, environment, mode):
+    top = tmp_path / "top"
+    path = top / "bin" / "paradime"
+    marker = tmp_path / "probed"
+    environment["PARADIME_NATIVE"] = executable(path, f"open({str(marker)!r},'w').close()")
+    path.parent.chmod(0o755)
+    top.chmod(mode)
+    result = invoke(environment, "--version")
+    assert result.returncode == 0 and version("paradime-io") in result.stdout
+    assert not marker.exists()
+
+
+def test_cached_binary_loses_trust_when_ancestor_changes(tmp_path, environment):
+    path = tmp_path / "top" / "nested" / "bin" / "paradime"
+    environment["PARADIME_NATIVE"] = executable(path)
+    assert invoke(environment, "--version").returncode == 23
+    (tmp_path / "top").chmod(0o777)
+    assert invoke(environment, "--version").returncode == 0

@@ -5,22 +5,22 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | Date | PR | Category | Finding | Rule | Check that now catches it | Mode | Why no check |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16 | #171 | lint-python-version | flake8 E231 inside an f-string failed only on Python 3.13 in CI | Before pushing | none | Manual | The difference comes from the interpreter running flake8; the guide now runs verify on the newest CI Python |
-| 2026-12-15 | 171 | compatibility | Global stream and prompt rules changed old commands | R8, R13 | output and prompts with legacy and new command fixtures | Automatic | |
-| 2026-12-15 | 171 | piped-answers | Pipes failed for login and admin confirmations | R13 | test_piped_login and test_piped_delete plus prompts | Automatic | |
-| 2026-12-15 | 171 | safe-imports | Job files could shadow SDK imports | R6 | test_safe_return_path and R5 safe environment | Automatic | |
-| 2026-12-15 | 171 | discovery | Fixed paths and repeated probes exposed credentials | R5, R12 | handover, test_probe_cache_and_scrubbing and test_unsafe_permissions_skip_probe | Automatic | |
-| 2026-12-15 | 171 | result-streams | Legacy results migrated to stderr | R8 | output and separated integration, artifact and admin stream tests | Automatic | |
-| 2026-12-15 | 171 | integration-headers | New command rules could remove legacy stdout headers | R8 | output and test_integration_streams | Automatic | |
-| 2026-12-15 | 171 | empty-input | Empty piped DinoAI input returned usage error | R13 | test_empty_dinoai_pipe and prompts | Automatic | |
-| 2026-12-15 | 171 | legacy-help | Groups dropped options from legacy help | R4 | test_base_help and hidden command fixtures | Automatic | |
-| 2026-12-15 | 171 | bare-help | Bare command printed nothing | R8 | test_bare_help and output | Automatic | |
-| 2026-12-15 | 171 | noun-ending | Integration routes ended in nouns | R3 | grammar and test_nested_actions | Automatic | |
-| 2026-12-15 | 171 | hidden-token | Terminal token reads could echo secrets | R13 | test_hidden_terminal_token and prompts | Automatic | |
-| 2026-12-15 | 171 | company-workspace | Piped company workspace UID was ignored | R13 | test_company_workspace_line and prompts | Automatic | |
-| 2026-12-15 | 171 | ctl-path | Relative overrides or PATH directories could run a local ctl | R7 | agent and relative and local ctl tests | Automatic | |
-| 2026-12-15 | 171 | windows-launch | Windows dispatch used Unix exec semantics | R5 | handover and Windows path and spawn tests | Automatic | |
-| 2026-12-15 | 171 | depth-marker | A second depth marker disabled handover | R12 | environment and test_only_cli_depth_suppresses_handover | Automatic | |
-| 2026-12-15 | 171 | probe-coverage | An alternate SDK shim could run and metadata probes lacked stdin coverage | R5 | handover, test_another_shim_is_never_probed, test_probe_cannot_consume_child_input and test_untrusted_owner_never_probed | Automatic | |
+| 2026-12-15 | #171 | compatibility | Global stream and prompt rules changed old commands | R8, R13 | output and prompts with legacy and new command fixtures | Automatic | |
+| 2026-12-15 | #171 | piped-answers | Pipes failed for login and admin confirmations | R13 | test_piped_login and test_piped_delete plus prompts | Automatic | |
+| 2026-12-15 | #171 | safe-imports | Job files could shadow SDK imports | R6 | test_safe_return_path and R5 safe environment | Automatic | |
+| 2026-12-15 | #171 | discovery | Fixed paths and repeated probes exposed credentials | R5, R12 | handover, test_probe_cache_and_scrubbing and test_unsafe_permissions_skip_probe | Automatic | |
+| 2026-12-15 | #171 | result-streams | Legacy results migrated to stderr | R8 | output and separated integration, artifact and admin stream tests | Automatic | |
+| 2026-12-15 | #171 | integration-headers | New command rules could remove legacy stdout headers | R8 | output and test_integration_streams | Automatic | |
+| 2026-12-15 | #171 | empty-input | Empty piped DinoAI input returned usage error | R13 | test_empty_dinoai_pipe and prompts | Automatic | |
+| 2026-12-15 | #171 | legacy-help | Groups dropped options from legacy help | R4 | test_base_help and hidden command fixtures | Automatic | |
+| 2026-12-15 | #171 | bare-help | Bare command printed nothing | R8 | test_bare_help and output | Automatic | |
+| 2026-12-15 | #171 | noun-ending | Integration routes ended in nouns | R3 | grammar and test_nested_actions | Automatic | |
+| 2026-12-15 | #171 | hidden-token | Terminal token reads could echo secrets | R13 | test_hidden_terminal_token and prompts | Automatic | |
+| 2026-12-15 | #171 | company-workspace | Piped company workspace UID was ignored | R13 | test_company_workspace_line and prompts | Automatic | |
+| 2026-12-15 | #171 | ctl-path | Relative overrides or PATH directories could run a local ctl | R7 | agent and relative and local ctl tests | Automatic | |
+| 2026-12-15 | #171 | windows-launch | Windows dispatch used Unix exec semantics | R5 | handover and Windows path and spawn tests | Automatic | |
+| 2026-12-15 | #171 | depth-marker | A second depth marker disabled handover | R12 | environment and test_only_cli_depth_suppresses_handover | Automatic | |
+| 2026-12-15 | #171 | probe-coverage | An alternate SDK shim could run and metadata probes lacked stdin coverage | R5 | handover, test_another_shim_is_never_probed, test_probe_cannot_consume_child_input and test_untrusted_owner_never_probed | Automatic | |
 | 2026-12-15 | #172 | bolt-deferred-imports | Moving schedule imports for offline discovery lacked Click coverage. | R4, R19 | tests/test_cli_bolt_schedules.py checks verify and migrate output, exit codes, rewrites and imports before version output. | Automatic | |
 | 2026-12-15 | #172 | metadata-guards | Checking only constant values missed literal dispatch guards. | R19 | tests/architecture/test_cli.py::metadata_contract checks both imports and guards. tests/test_cli_metadata.py verifies offline behavior. | Automatic | |
 | 2026-12-15 | #172 | review-turn | The guide left the timing of review unclear. | R18 | Root guide under Before pushing | Manual | The review queue and the transition from draft to ready are outside the checkout. |
@@ -37,3 +37,11 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #173 | temp-open-fallback | Writable mounted credentials were inaccessible when the parent directory denied creation | R10 | permissions and test_login_without_writable_temp_directory | Automatic | |
 | 2026-12-15 | #173 | preserve-mode | Existing targets lost their configured permissions and inode | R10 | permissions, test_private_credentials_and_logout, test_legacy_login_preserves_symlink and fallback tests | Automatic | |
 | 2026-12-15 | #173 | crlf-login | Legacy login treated a CRLF line ending as an embedded carriage return | R13 | prompts and real piped login tests for CRLF and embedded carriage returns | Automatic | |
+| 2026-12-15 | #174 | scoped-run-credentials | Older dotenv versions imported personal keys into scoped runs | R11, R12 | reader, environment and tests/test_cli_scoped_run.py | Automatic | |
+| 2026-12-15 | #174 | private-group-install | A pip install under umask 002 made a private group installation unusable | R5 | handover, test_private_group_install_is_trusted and test_unsafe_install_is_refused | Automatic | |
+| 2026-12-15 | #174 | primary-gid | An empty member list hid accounts sharing the primary GID | R5 | test_private_group_requires_exclusive_primary_gid covers shared primary groups, root and lookup failures | Automatic | |
+| 2026-12-15 | #174 | ancestor-trust | A writable grandparent could replace the binary directory | R5 | test_untrusted_grandparent_prevents_handover and test_cached_binary_loses_trust_when_ancestor_changes | Automatic | |
+| 2026-12-15 | #174 | login-status | Scoped status ignored saved credentials | R11 | test_scoped_login_status_and_overwrite_check | Automatic | |
+| 2026-12-15 | #174 | dotenv-values | Whitespace and on incorrectly disabled credential loading | R11 | test_normal_login_loading_preserves_environment and test_personal_credentials_stay_out_of_scoped_runs | Automatic | |
+| 2026-12-15 | #174 | review-mutations | Checks missed dotenv bypasses, incomplete trust checks and invalid PR references | R5, R11, R16 | handover_source_errors, dotenv_errors and ledger with planted regressions | Automatic | |
+| 2026-12-15 | #174 | run-credential-hint | Missing run credentials incorrectly suggested personal login | R11 | test_scoped_missing_secret_explains_run_credentials and test_unscoped_missing_secret_keeps_login_hint | Automatic | |
