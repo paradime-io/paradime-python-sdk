@@ -60,7 +60,9 @@ def auth_login(with_token: bool, endpoint: str | None, workspace: str | None, ye
         )
     fields = {}
     if secret.startswith("prdm_cmp_"):
-        if workspace is None and not with_token:
+        if workspace is None and with_token and not sys.stdin.isatty():
+            workspace = sys.stdin.readline().strip()
+        elif workspace is None:
             workspace = prompts.request(
                 "Enter Workspace UID (needed for workspace-level commands; leave empty to skip)",
                 "--workspace",

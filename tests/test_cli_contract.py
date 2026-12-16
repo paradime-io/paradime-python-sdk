@@ -295,3 +295,20 @@ def test_hidden_terminal_token(monkeypatch, terminal, tmp_path):
     result = invoke("auth", "login", "--with-token", "--endpoint", "example")
     assert result.exit_code == 0 and "prdm_wsp_hidden" not in result.output
     assert "API_SECRET=prdm_wsp_hidden" in (tmp_path / ".paradime/credentials").read_text()
+
+
+@pytest.mark.parametrize(
+    "extra,expected", [([], "from-pipe"), (["--workspace", "explicit"], "explicit")]
+)
+def test_company_workspace_line(tmp_path, extra, expected):
+    result = invoke(
+        "auth",
+        "login",
+        "--endpoint",
+        "example",
+        "--with-token",
+        *extra,
+        input="prdm_cmp_test\nfrom-pipe\n",
+    )
+    assert result.exit_code == 0
+    assert f"WORKSPACE_UID={expected}\n" in (tmp_path / ".paradime/credentials").read_text()

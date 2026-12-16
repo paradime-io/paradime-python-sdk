@@ -38,7 +38,7 @@ def test_planted(rule):
         "R3": 5,
         "R5": 6,
         "R12": 2,
-        "R13": 5,
+        "R13": 6,
         "R8": 7,
         "R10": 2,
         "R16": 2,
@@ -476,6 +476,17 @@ def prompts(root):
         ) or any(k.arg == "prompt" and ast.unparse(k.value) != "False" for k in node.keywords):
             if not terminal(guards, "stdin", "stderr"):
                 errors.append(f"{path} {owner} {ast.unparse(node)}")
+    login_calls = [
+        (name, node, conditions(guards))
+        for _, owner, name, node, guards in calls(root)
+        if owner == "auth_login"
+    ]
+    if any("prdm_cmp_" in ast.unparse(node) for _, node, _ in login_calls) and not any(
+        name == "sys.stdin.readline"
+        and {"workspace is None", "with_token", "not sys.stdin.isatty()"} <= guards
+        for name, _, guards in login_calls
+    ):
+        errors.append("Missing company workspace input")
     return errors
 
 
