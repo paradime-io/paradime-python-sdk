@@ -270,9 +270,44 @@ def test_artifact_streams(tmp_path, monkeypatch):
     )
 
 
-def test_empty_dinoai_pipe():
+def test_empty_dinoai_pipe_needs_credentials(caplog):
     result = invoke("dinoai", input="")
-    assert result.exit_code == 0 and not result.output
+    assert result.exit_code == 1
+    assert "PARADIME_API_ENDPOINT environment variable is not set!" in caplog.text
+
+
+def test_empty_dinoai_pipe(monkeypatch):
+    monkeypatch.setenv("PARADIME_API_ENDPOINT", "https://example.test")
+    monkeypatch.setenv("PARADIME_API_SECRET", "prdm_wsp_test")
+    result = invoke("dinoai", input="")
+    assert result.exit_code == 0 and not result.stdout
+
+
+def test_dinoai_prompts_with_redirected_stderr(monkeypatch):
+    import click.testing
+
+    from paradime.cli import dinoai
+
+    prompts = []
+
+    class Session:
+        def __init__(self, history):
+            pass
+
+        def prompt(self, label):
+            assert sys.stdin.isatty() and not sys.stderr.isatty()
+            prompts.append(label)
+            raise EOFError
+
+    monkeypatch.setenv("PARADIME_API_ENDPOINT", "https://example.test")
+    monkeypatch.setenv("PARADIME_API_SECRET", "prdm_wsp_test")
+    monkeypatch.setattr(
+        click.testing._NamedTextIOWrapper, "isatty", lambda stream: stream is sys.stdin
+    )
+    monkeypatch.setattr(dinoai, "PromptSession", Session)
+    result = invoke("dinoai")
+    assert result.exit_code == 0, result.exception
+    assert prompts == ["> "]
 
 
 def test_base_help():

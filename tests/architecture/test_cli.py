@@ -40,7 +40,7 @@ def test_planted(rule):
         "R5": 8,
         "R19": 4,
         "R12": 3,
-        "R13": 6,
+        "R13": 8,
         "R8": 7,
         "R7": 2,
         "R10": 2,
@@ -473,8 +473,20 @@ LEGACY_PROMPTS = {
 
 def prompts(root):
     errors = []
+    dinoai_calls = [name for _, owner, name, _, _ in calls(root) if owner == "dinoai"]
+    if "prompt_session.prompt" in dinoai_calls:
+        if "sys.stderr.isatty" in dinoai_calls:
+            errors.append("DinoAI must allow redirected stderr")
+        if (
+            "get_cli_client_or_exit" not in dinoai_calls
+            or "sys.stdin.isatty" not in dinoai_calls
+            or dinoai_calls.index("sys.stdin.isatty") < dinoai_calls.index("get_cli_client_or_exit")
+        ):
+            errors.append("DinoAI must resolve credentials before piped input")
     for path, owner, name, node, guards in calls(root):
         if not path.startswith("paradime/cli/"):
+            continue
+        if owner == "dinoai" and name == "prompt_session.prompt":
             continue
         if owner == "dinoai" and name == "click.UsageError" and "--message" in ast.unparse(node):
             errors.append(path)
