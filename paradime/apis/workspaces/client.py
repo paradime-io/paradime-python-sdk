@@ -2,7 +2,6 @@ from typing import List
 
 from paradime.apis.workspaces.types import Workspace
 from paradime.client.api_client import APIClient
-from paradime.tools.pydantic import parse_obj_as
 
 
 class WorkspacesClient:
@@ -29,4 +28,4 @@ class WorkspacesClient:
         """
 
         response = self.client._call_gql(query, workspace_scoped=False)
-        return parse_obj_as(List[Workspace], response["listWorkspaces"]["workspaces"])
+        return [Workspace.parse_obj(row) for row in response["listWorkspaces"]["workspaces"]]
