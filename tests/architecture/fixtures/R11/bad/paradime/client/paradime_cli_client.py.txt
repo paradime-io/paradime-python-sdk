@@ -2,7 +2,7 @@ def in_scoped_run():
     return "PARADIME_RUN_TOKEN" in os.environ
 
 def personal_credentials_enabled():
-    return not in_scoped_run()
+    return True
 
 def load_credentials(path):
     if path.is_file():

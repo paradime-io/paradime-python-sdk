@@ -35,11 +35,13 @@ def test_planted(rule):
     fixtures = HERE / "fixtures" / rule
     assert not check(fixtures / "good")
     violations = check(fixtures / "bad")
+    if rule == "R11":
+        assert "personal_credentials_enabled must exclude scoped runs" in violations
     assert len(violations) == {
         "R3": 5,
         "R5": 14,
         "R19": 4,
-        "R11": 13,
+        "R11": 14,
         "R12": 4,
         "R13": 9,
         "R8": 7,
