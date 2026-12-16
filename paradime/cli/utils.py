@@ -1,7 +1,20 @@
+import os
 from copy import copy
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List, Optional, TypeVar
 
 import click
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def json_requested() -> bool:
+    return os.getenv("PARADIME_OUTPUT") == "json"
+
+
+def json_flag(
+    name: str = "json_output", help_text: str = "Output results as JSON."
+) -> Callable[[F], F]:
+    return click.option("--json", name, is_flag=True, default=json_requested, help=help_text)
 
 
 class CommaSeparatedList(click.ParamType):

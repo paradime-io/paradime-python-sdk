@@ -6,7 +6,7 @@ from typing import Optional
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import env_click_option
+from paradime.cli.utils import env_click_option, json_flag
 from paradime.core.scripts.montecarlo import search_for_files_to_upload_to_montecarlo
 
 
@@ -32,7 +32,7 @@ from paradime.core.scripts.montecarlo import search_for_files_to_upload_to_monte
     "PARADIME_SCHEDULE_NAME",
     help="The name of the paradime schedule.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def montecarlo_artifacts_import(
     paradime_resources_directory: Optional[str],
     paradime_schedule_name: str,

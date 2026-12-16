@@ -10,6 +10,7 @@ from paradime.cli.utils import (
     COMMA_LIST,
     deprecated_alias_option,
     env_click_option,
+    json_flag,
     resolve_deprecated_option,
 )
 from paradime.core.scripts.power_bi import (
@@ -69,7 +70,7 @@ from paradime.core.scripts.power_bi import (
     default=60,
     type=int,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def power_bi_refresh(
     tenant_id: str,
     client_id: str,
@@ -162,7 +163,7 @@ def power_bi_refresh(
     "POWER_BI_TENANT_ID",
     help="The tenant id of your power bi application",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def power_bi_list_datasets(
     client_id: str,
     client_secret: str,

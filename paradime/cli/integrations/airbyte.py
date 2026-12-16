@@ -10,6 +10,7 @@ from paradime.cli.utils import (
     COMMA_LIST,
     deprecated_alias_option,
     env_click_option,
+    json_flag,
     resolve_deprecated_option,
 )
 from paradime.core.scripts.airbyte import list_airbyte_connections, trigger_airbyte_jobs
@@ -69,7 +70,7 @@ from paradime.core.scripts.airbyte import list_airbyte_connections, trigger_airb
     help="Maximum time to wait in minutes.\n\n [env: AIRBYTE_SYNC_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def airbyte_sync(
     client_id: str,
     client_secret: str,
@@ -162,7 +163,7 @@ def airbyte_sync(
     help="Optional workspace ID to filter connections by workspace",
     required=False,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def airbyte_list_connections(
     client_id: str,
     client_secret: str,

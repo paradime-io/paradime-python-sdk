@@ -21,7 +21,7 @@ from paradime.cli.rich_text_output import (
     print_run_status,
     print_success,
 )
-from paradime.cli.utils import CompatibilityGroup, VerbGroup
+from paradime.cli.utils import CompatibilityGroup, VerbGroup, json_flag
 from paradime.cli.version import print_version
 from paradime.client.api_exception import (
     ParadimeAPIException,
@@ -143,7 +143,7 @@ def schedule() -> None:
 
 @click.command(name="retry")
 @click.option("--wait", help="Wait for the retry run to finish", is_flag=True)
-@click.option("--json", help="JSON formatted response", is_flag=True)
+@json_flag("json", "JSON formatted response")
 @click.argument("slug")
 def schedule_retry(wait: bool, json: bool, slug: str) -> None:
     """
@@ -196,7 +196,7 @@ schedule.add_command(schedule_retry)
     "schedule's own setting. Requires the Bolt continue-on-error feature.",
 )
 @click.option("--wait", help="Wait for the run to finish", is_flag=True)
-@click.option("--json", help="JSON formatted response", is_flag=True)
+@json_flag("json", "JSON formatted response")
 @click.argument("slug")
 def run(
     branch: str,
@@ -245,7 +245,7 @@ def run(
     help="Retry ALL commands from the original run (default: failed commands only).",
 )
 @click.option("--wait", help="Wait for the retry run to finish", is_flag=True)
-@click.option("--json", help="JSON formatted response", is_flag=True)
+@json_flag("json", "JSON formatted response")
 @click.argument("run_id", type=int)
 def retry(retry_all: bool, wait: bool, json: bool, run_id: int) -> None:
     """

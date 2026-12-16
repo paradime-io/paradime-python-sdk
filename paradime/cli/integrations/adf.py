@@ -6,7 +6,7 @@ from typing import List
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import COMMA_LIST, env_click_option
+from paradime.cli.utils import COMMA_LIST, env_click_option, json_flag
 from paradime.core.scripts.azure_data_factory import list_adf_pipelines, trigger_adf_pipeline_runs
 
 
@@ -60,7 +60,7 @@ from paradime.core.scripts.azure_data_factory import list_adf_pipelines, trigger
     help="Maximum time to wait in minutes.\n\n [env: ADF_PIPELINES_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def adf_pipelines(
     tenant_id: str,
     client_id: str,
@@ -149,7 +149,7 @@ def adf_pipelines(
     "ADF_FACTORY_NAME",
     help="Your Azure Data Factory name.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def adf_list_pipelines(
     tenant_id: str,
     client_id: str,

@@ -13,6 +13,7 @@ from paradime.apis.admin.exception import AdminJobTimeoutException
 from paradime.apis.admin.jobs.types import AdminJob, DeployedBoltSchedulePage
 from paradime.apis.admin.types import BoltScheduleLink, EnvironmentLink
 from paradime.cli import console
+from paradime.cli.utils import json_flag
 from paradime.client.api_exception import ParadimeAPIException
 from paradime.client.paradime_cli_client import get_cli_client_or_exit
 from paradime.tools.pydantic import BaseModel
@@ -35,7 +36,7 @@ def workspace_option(f: F) -> F:
 
 
 def json_option(f: F) -> F:
-    return click.option("--json", "as_json", is_flag=True, help="JSON formatted response")(f)
+    return json_flag("as_json", "JSON formatted response")(f)
 
 
 def handle_admin_errors(f: F) -> F:

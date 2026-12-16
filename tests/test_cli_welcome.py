@@ -47,3 +47,14 @@ def test_json_output_on_stdout_is_only_json() -> None:
         "run_id": 7,
         "url": "https://app.paradime.io/bolt/run_id/7",
     }
+
+
+@pytest.mark.parametrize("output", [None, "json", "JSON", "json ", "1", ""])
+def test_front_door_output(output):
+    runner = CliRunner()
+    args = ["bolt", "run", "daily"]
+    result = runner.invoke(cli_module.cli, args, env={"PARADIME_OUTPUT": output})
+    explicit = runner.invoke(cli_module.cli, [*args, "--json"], env={"PARADIME_OUTPUT": output})
+    assert result.exit_code == explicit.exit_code == 0
+    assert json.loads(explicit.stdout)["run_id"] == 7
+    assert (result.stdout == explicit.stdout) == (output == "json")

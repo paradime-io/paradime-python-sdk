@@ -7,7 +7,7 @@ from typing import Any, Callable, Optional
 import click
 
 from paradime.cli import console
-from paradime.cli.utils import env_click_option
+from paradime.cli.utils import env_click_option, json_flag
 from paradime.core.scripts.sftp import (
     AUTH_TYPES,
     AUTH_USERNAME_PASSWORD,
@@ -180,7 +180,7 @@ def _as_date(value: Optional[datetime]) -> Optional[date]:
     default=False,
     help="Succeed with nothing downloaded when no file matches, instead of failing.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def sftp_get(
     remote_path: str,
     file_pattern: str,
@@ -238,7 +238,7 @@ def sftp_get(
     default=True,
     help="Replace files that already exist on the server.",
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def sftp_put(
     local_pattern: str,
     remote_path: str,
@@ -272,7 +272,7 @@ def sftp_put(
 @click.command(context_settings=dict(max_content_width=160))
 @_connection_options
 @_pattern_options
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def sftp_list_files(
     remote_path: str,
     file_pattern: str,

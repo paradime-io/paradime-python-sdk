@@ -10,6 +10,7 @@ from paradime.cli.utils import (
     COMMA_LIST,
     deprecated_alias_option,
     env_click_option,
+    json_flag,
     resolve_deprecated_option,
 )
 from paradime.core.scripts.fivetran import list_fivetran_connectors, trigger_fivetran_sync
@@ -52,7 +53,7 @@ from paradime.core.scripts.fivetran import list_fivetran_connectors, trigger_fiv
     help="Maximum time to wait in minutes.\n\n [env: FIVETRAN_SYNC_TIMEOUT]",
     default=1440,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def fivetran_sync(
     api_key: str,
     api_secret: str,
@@ -127,7 +128,7 @@ def fivetran_sync(
     help="Optional group ID to filter connectors by group",
     required=False,
 )
-@click.option("--json", "json_output", is_flag=True, help="Output results as JSON.", default=False)
+@json_flag()
 def fivetran_list_connectors(
     api_key: str,
     api_secret: str,
