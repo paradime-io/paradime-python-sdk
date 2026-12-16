@@ -12,7 +12,12 @@ PERSONAL = ("API_SECRET", "API_KEY", "API_ENDPOINT", "WORKSPACE_UID", "PARADIME_
 @pytest.fixture
 def saved_credentials(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    for key in (*PERSONAL, "PARADIME_RUN_TOKEN", "PYTHON_DOTENV_DISABLED"):
+    for key in (
+        *PERSONAL,
+        "PARADIME_RUN_TOKEN",
+        "PARADIME_RUN_TOKEN_FILE",
+        "PYTHON_DOTENV_DISABLED",
+    ):
         monkeypatch.setenv(key, "")
         monkeypatch.delenv(key)
     path = tmp_path / ".paradime" / "credentials"
@@ -48,7 +53,9 @@ def test_personal_credentials_stay_out_of_scoped_runs(saved_credentials, monkeyp
     assert all(os.environ[key] == value for key, value in settings.items())
 
 
-@pytest.mark.parametrize("key", ["PARADIME_RUN_TOKEN", "PYTHON_DOTENV_DISABLED"])
+@pytest.mark.parametrize(
+    "key", ["PARADIME_RUN_TOKEN", "PARADIME_RUN_TOKEN_FILE", "PYTHON_DOTENV_DISABLED"]
+)
 def test_scoped_login_status_and_overwrite_check(saved_credentials, monkeypatch, key):
     monkeypatch.setenv(key, "1")
     before = saved_credentials.read_bytes()
@@ -93,3 +100,30 @@ def test_unscoped_missing_secret_keeps_login_hint(saved_credentials, monkeypatch
     result = CliRunner().invoke(cli, ["dinoai"], input="")
     assert result.exit_code == 1
     assert "paradime login" in caplog.text
+
+
+@pytest.mark.parametrize("state", ["readable", "empty", "missing", "unreadable", "empty-variable"])
+def test_run_token_file_blocks_personal_login(
+    saved_credentials, tmp_path, monkeypatch, caplog, state
+):
+    token_file = tmp_path / "run-token"
+    if state not in ("missing", "empty-variable"):
+        token_file.write_text("" if state == "empty" else "turn-token")
+        token_file.chmod(0 if state == "unreadable" else 0o600)
+    path = "" if state == "empty-variable" else str(token_file)
+    monkeypatch.setenv("PARADIME_RUN_TOKEN_FILE", path)
+    monkeypatch.setenv("PARADIME_API_ENDPOINT", "https://example.test")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("A scoped command must not load personal credentials")
+
+    monkeypatch.setattr(client, "load_dotenv", forbidden)
+    result = CliRunner().invoke(cli, ["dinoai"], input="")
+    assert result.exit_code == 1
+    assert "PARADIME_API_SECRET" in caplog.text
+    assert "saved login is not used in a run-token environment" in caplog.text
+    assert "paradime login" not in caplog.text
+    assert "turn-token" not in result.output + caplog.text
+    assert not set(PERSONAL).intersection(os.environ)
+    assert os.environ["PARADIME_RUN_TOKEN_FILE"] == path
+    assert "PARADIME_RUN_TOKEN" not in os.environ

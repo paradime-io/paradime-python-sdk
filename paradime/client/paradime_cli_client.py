@@ -60,7 +60,7 @@ def get_env_var_from_aliases(
     if value:
         return value
 
-    if "PARADIME_RUN_TOKEN" in os.environ:
+    if in_scoped_run():
         raise ValueError(
             f"{env_var_aliases[0]} environment variable is not set. "
             "The saved login is not used in a run-token environment. "
@@ -94,15 +94,13 @@ def parse_env_input(content: str) -> Iterator[Binding]:
     return parse_stream(io.StringIO(content))
 
 
+def in_scoped_run() -> bool:
+    return "PARADIME_RUN_TOKEN" in os.environ or "PARADIME_RUN_TOKEN_FILE" in os.environ
+
+
 def personal_credentials_enabled() -> bool:
     disabled = os.getenv("PYTHON_DOTENV_DISABLED", "").casefold()
-    return "PARADIME_RUN_TOKEN" not in os.environ and disabled not in {
-        "1",
-        "true",
-        "t",
-        "yes",
-        "y",
-    }
+    return not in_scoped_run() and disabled not in {"1", "true", "t", "yes", "y"}
 
 
 def load_credentials(path: Path) -> None:

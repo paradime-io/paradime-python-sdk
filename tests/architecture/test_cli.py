@@ -568,19 +568,27 @@ def dotenv_errors(root):
             if node not in allowed_calls and forbidden_dotenv_reference(path, node):
                 violations.add(f"{path}:{node.lineno} unapproved dotenv access")
     tree = source_trees(root).get(CLIENT)
-    if tree is None or not any(
-        isinstance(function, ast.FunctionDef)
-        and function.name == "personal_credentials_enabled"
-        and any(
-            isinstance(node, ast.Return)
-            and node.value
-            and "'PARADIME_RUN_TOKEN' not in os.environ"
-            in {ast.unparse(term) for term in conjuncts(node.value)}
-            for node in function.body
-        )
-        for function in tree.body
+    functions = (
+        {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)} if tree else {}
+    )
+    scoped = functions.get("in_scoped_run")
+    expected = {"'PARADIME_RUN_TOKEN' in os.environ", "'PARADIME_RUN_TOKEN_FILE' in os.environ"}
+    if not scoped or not any(
+        isinstance(node, ast.Return)
+        and isinstance(node.value, ast.BoolOp)
+        and isinstance(node.value.op, ast.Or)
+        and {ast.unparse(term) for term in node.value.values} == expected
+        for node in scoped.body
     ):
-        violations.add("personal_credentials_enabled must check run-token presence")
+        violations.add("in_scoped_run must check both run variables by presence")
+    guard = functions.get("personal_credentials_enabled")
+    if not guard or not any(
+        isinstance(node, ast.Return)
+        and node.value
+        and "not in_scoped_run()" in {ast.unparse(term) for term in conjuncts(node.value)}
+        for node in guard.body
+    ):
+        violations.add("personal_credentials_enabled must exclude scoped runs")
     return sorted(violations)
 
 
