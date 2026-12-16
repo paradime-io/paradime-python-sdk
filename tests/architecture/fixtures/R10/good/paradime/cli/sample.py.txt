@@ -1,1 +1,4 @@
 os.open(credentials_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+def save_credentials(path):
+    path=path.resolve()
+    temporary_credentials.replace(path)

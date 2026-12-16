@@ -347,3 +347,63 @@ def test_company_workspace_line(tmp_path, extra, expected):
     )
     assert result.exit_code == 0
     assert f"WORKSPACE_UID={expected}\n" in (tmp_path / ".paradime/credentials").read_text()
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_legacy_login_preserves_symlink(tmp_path, monkeypatch, exists):
+    link = tmp_path / ".paradime/credentials"
+    link.parent.mkdir()
+    target = tmp_path / "shared" / "login"
+    target.parent.mkdir()
+    link.symlink_to("../shared/login")
+    if exists:
+        target.write_text("old")
+        target.chmod(0o644)
+    original = Path.replace
+
+    def replace(source, destination):
+        assert source.parent == target.parent
+        assert destination == target
+        assert source.stat().st_mode & 0o777 == 0o600
+        return original(source, destination)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    result = invoke("login", input=("y\n" if exists else "") + "prdm_wsp_test\nendpoint\n")
+    assert result.exit_code == 0, result.exception
+    assert link.is_symlink() and link.resolve() == target
+    assert target.read_text() == "API_ENDPOINT=endpoint\nAPI_SECRET=prdm_wsp_test\n"
+    assert target.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("writable", [True, False])
+def test_legacy_login_bound_file(tmp_path, monkeypatch, writable):
+    import errno
+
+    path = tmp_path / ".paradime/credentials"
+    path.parent.mkdir()
+    path.write_text("old" * 100)
+    inode = path.stat().st_ino
+
+    def busy(source, target):
+        raise OSError(errno.EBUSY, "mounted")
+
+    monkeypatch.setattr(Path, "replace", busy)
+    original = os.open
+
+    def open_file(name, flags, *args, **kwargs):
+        if name == path and not writable:
+            raise PermissionError("read only")
+        return original(name, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", open_file)
+    result = invoke("login", input="y\nprdm_wsp_test\nendpoint\n")
+    assert result.exit_code == (0 if writable else 1)
+    assert path.stat().st_ino == inode
+    assert list(path.parent.iterdir()) == [path]
+    if writable:
+        assert path.read_text() == "API_ENDPOINT=endpoint\nAPI_SECRET=prdm_wsp_test\n"
+        assert path.stat().st_mode & 0o777 == 0o600
+    else:
+        assert isinstance(result.exception, SystemExit)
+        assert "read only" in result.stderr and "Traceback" not in result.output
+        assert path.read_text() == "old" * 100

@@ -43,7 +43,7 @@ def test_planted(rule):
         "R13": 8,
         "R8": 7,
         "R7": 2,
-        "R10": 2,
+        "R10": 3,
         "R16": 2,
     }.get(rule, 1)
 
@@ -373,6 +373,12 @@ KEYS = "API_ENDPOINT API_KEY API_SECRET WORKSPACE_UID".split()
 
 def permissions(root):
     errors = []
+    writes = [name for _, owner, name, _, _ in calls(root) if owner == "save_credentials"]
+    if "temporary_credentials.replace" in writes and (
+        "path.resolve" not in writes
+        or writes.index("path.resolve") > writes.index("temporary_credentials.replace")
+    ):
+        errors.append("Resolve credential links before replacing the target")
     for path, owner, name, node, guards in calls(root):
         text = ast.unparse(node)
         if "credential" not in text.lower() and owner != "login":

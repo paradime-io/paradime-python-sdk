@@ -1,6 +1,8 @@
+import errno
 import logging
 import os
 import secrets
+import stat
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -95,15 +97,36 @@ def saved_login_exists() -> bool:
 
 
 def save_credentials(path: Path, values: dict[str, str]) -> None:
+    if any("\n" in value or "\r" in value for value in values.values()):
+        raise ValueError("Credential fields must be single lines")
+    content = "".join(f"{key}={value}\n" for key, value in values.items())
+    path = path.resolve()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temporary_credentials = path.with_name(f".credentials-{secrets.token_hex(16)}")
     fd = os.open(temporary_credentials, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "w") as stream:
-            for key, value in values.items():
-                if "\n" in value or "\r" in value:
-                    raise ValueError("Credential fields must be single lines")
-                stream.write(f"{key}={value}\n")
-        temporary_credentials.replace(path)
+            stream.write(content)
+        try:
+            temporary_credentials.replace(path)
+        except OSError as exc:
+            if (
+                exc.errno not in (errno.EBUSY, errno.EXDEV, errno.EACCES, errno.EPERM)
+                or not path.is_file()
+            ):
+                raise
+            _overwrite_existing(path, content)
     finally:
         temporary_credentials.unlink(missing_ok=True)
+
+
+def _overwrite_existing(path: Path, content: str) -> None:
+    fd = os.open(path, os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(fd, "w") as stream:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError("Expected a regular credentials file")
+        if hasattr(os, "fchmod") and stat.S_IMODE(info.st_mode) != 0o600:
+            os.fchmod(fd, 0o600)
+        stream.truncate(0)
+        stream.write(content)
