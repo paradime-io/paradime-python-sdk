@@ -33,3 +33,4 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #170 | agent-wording | Help described forwarding and installation guidance used an internal product name | R7 | agent, test_version_help_and_no_banner and test_ctl_override_path_and_missing | Automatic | |
 | 2026-12-15 | #170 | guide-base | Guide named a feature branch that will close | R15 | rules checks the guide wording against a fixed branch fixture | Automatic | |
 | 2026-12-15 | #170 | empty-ctl | An empty override blocked ctl discovery on PATH | R7 | agent and test_empty_ctl_override_uses_path | Automatic | |
+| 2026-12-15 | #173 | temp-open-coverage | Replacement tests did not exercise exclusive open failures | R10 | test_login_without_writable_temp_directory injects EROFS and EACCES for direct and linked files | Automatic | |

@@ -1,3 +1,4 @@
+import errno
 import os
 import sys
 from importlib.metadata import version
@@ -378,7 +379,6 @@ def test_legacy_login_preserves_symlink(tmp_path, monkeypatch, exists):
 
 @pytest.mark.parametrize("writable", [True, False])
 def test_legacy_login_bound_file(tmp_path, monkeypatch, writable):
-    import errno
 
     path = tmp_path / ".paradime/credentials"
     path.parent.mkdir()
@@ -408,3 +408,32 @@ def test_legacy_login_bound_file(tmp_path, monkeypatch, writable):
         assert isinstance(result.exception, SystemExit)
         assert "read only" in result.stderr and "Traceback" not in result.output
         assert path.read_text() == "old" * 100
+
+
+@pytest.mark.parametrize("error", [errno.EROFS, errno.EACCES])
+@pytest.mark.parametrize("linked", [False, True])
+def test_login_without_writable_temp_directory(tmp_path, monkeypatch, error, linked):
+    credentials = tmp_path / ".paradime/credentials"
+    credentials.parent.mkdir()
+    target = tmp_path / "mounted" if linked else credentials
+    if linked:
+        credentials.symlink_to(target)
+    target.write_text("old" * 100)
+    target.chmod(0o600)
+    inode = target.stat().st_ino
+    original = os.open
+    attempts = []
+
+    def restricted_open(path, flags, *args, **kwargs):
+        if flags & os.O_EXCL and flags & os.O_CREAT:
+            attempts.append(path)
+            raise OSError(error, os.strerror(error))
+        return original(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", restricted_open)
+    result = invoke("login", input="y\nprdm_wsp_new\nendpoint\n")
+    assert len(attempts) == 1 and attempts[0].parent == target.parent
+    assert result.exit_code == 0, result.output
+    assert credentials.is_symlink() == linked
+    assert target.stat().st_ino == inode
+    assert target.read_text() == "API_ENDPOINT=endpoint\nAPI_SECRET=prdm_wsp_new\n"
