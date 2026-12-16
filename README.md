@@ -74,7 +74,7 @@ export PARADIME_API_KEY="YOUR_API_KEY"
 export PARADIME_API_SECRET="YOUR_API_SECRET
 ```
 
-Alternatively, run `paradime auth login` or `paradime login` in a terminal. The SDK saves credentials in `~/.paradime/credentials` with owner-only permissions. Use `paradime auth status` to check for saved credentials and `paradime auth logout` to remove them. Logout leaves environment variables alone.
+Alternatively, run `paradime auth login` or `paradime login` in a terminal. The SDK creates `~/.paradime/credentials` with owner-only permissions. Updating an existing file preserves its permissions. Use `paradime auth status` to check for saved credentials and `paradime auth logout` to remove them. Logout leaves environment variables alone.
 
 For scripts, prefer the environment variables above. To save a token from stdin, use `paradime auth login --with-token --endpoint URL`. For a company token, supply the workspace UID on the second line or pass `--workspace`. For a legacy pair, supply the secret on the first line and the key on the second. Pass `--yes` to overwrite an existing file.
 
@@ -91,7 +91,7 @@ Existing schedules can keep using their current commands. These spellings call t
 
 Run `paradime integration --help` to list tools. Use `paradime --version` for a short version string.
 
-The SDK keeps the `paradime` command. When a compatible native program is installed, the command can hand over to it. Set `PARADIME_NATIVE` to an absolute path to prefer a specific installation. Run `python -P -m paradime` to use the SDK directly. Neither the native program nor `paradime-ctl` is installed by the SDK. For `paradime agent`, set `PARADIME_CTL` to an absolute executable path or put `paradime-ctl` on PATH.
+The SDK keeps the `paradime` command. On macOS and Linux, when a compatible native program is installed, the command can hand over to it. Set `PARADIME_NATIVE` to an absolute path to prefer a specific installation. Run `python -P -m paradime` to use the SDK directly. Neither the native program nor `paradime-ctl` is installed by the SDK. For `paradime agent`, set `PARADIME_CTL` to an absolute executable path or put `paradime-ctl` on PATH.
 
 Set `PARADIME_NO_UPDATE_CHECK=1` to skip update checks. The older `PARADIME_DISABLE_VERSION_CHECK=1` setting still works. Set `NO_COLOR` to turn colour off.
 

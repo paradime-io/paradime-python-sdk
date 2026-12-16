@@ -1,6 +1,7 @@
 import getpass
 import sys
 import warnings
+from pathlib import Path
 
 import click
 
@@ -82,9 +83,13 @@ def auth_login(with_token: bool, endpoint: str | None, workspace: str | None, ye
     if workspace:
         fields["WORKSPACE_UID"] = workspace
     endpoint = endpoint or prompts.request("Enter API Endpoint", "--endpoint")
+    write_login(path, endpoint, fields)
+
+
+def write_login(path: Path, endpoint: str, fields: dict[str, str]) -> None:
     try:
         save_credentials(path, {"API_ENDPOINT": endpoint, **fields})
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
     console.success(f"Credentials written to '{path}'.")
 
@@ -132,7 +137,7 @@ def login() -> None:
     api_secret = click.prompt(
         "Enter API Secret (or API Token, e.g. one starting with 'prdm_wsp_' or 'prdm_cmp_')",
         hide_input=True,
-    )
+    ).removesuffix("\r")
 
     fields = {}
 
@@ -143,17 +148,15 @@ def login() -> None:
                 "Enter Workspace UID (needed for workspace-level commands; leave empty to skip)",
                 default="",
                 show_default=False,
-            )
+            ).removesuffix("\r")
 
         fields["API_SECRET"] = api_secret
         if workspace_uid:
             fields["WORKSPACE_UID"] = workspace_uid
     else:
-        api_key = click.prompt("Enter API Key")
+        api_key = click.prompt("Enter API Key").removesuffix("\r")
         fields["API_KEY"] = api_key
         fields["API_SECRET"] = api_secret
 
-    api_endpoint = click.prompt("Enter API Endpoint")
-    save_credentials(credentials_path, {"API_ENDPOINT": api_endpoint, **fields})
-
-    console.success(f"Credentials written to '{credentials_path}'.")
+    api_endpoint = click.prompt("Enter API Endpoint").removesuffix("\r")
+    write_login(credentials_path, api_endpoint, fields)

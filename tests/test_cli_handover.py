@@ -117,7 +117,7 @@ def test_ctl_override_path_and_missing(environment, tmp_path):
     assert result.returncode == 1 and not result.stdout
     assert (
         result.stderr.strip()
-        == "paradime-ctl ships with the Paradime ADE desktop app. Install the app, or set PARADIME_CTL to the path of a paradime-ctl binary."
+        == "paradime-ctl comes with the Paradime desktop app. Install the app, or set PARADIME_CTL to the path of a paradime-ctl binary."
     )
 
 
@@ -141,7 +141,8 @@ def test_safe_return_path(environment, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "response", ["print('invalid')", "time.sleep(10)", f"print({json.dumps(META)!r})"]
+    "response",
+    [f"print({json.dumps(dict(META, version='0.0.1'))!r})", f"print({json.dumps(META)!r})"],
 )
 def test_probe_cache_and_scrubbing(environment, tmp_path, response):
     marker = tmp_path / "record"
@@ -179,39 +180,36 @@ def test_local_ctl_is_ignored(environment, tmp_path, monkeypatch):
     executable(tmp_path / "paradime-ctl")
     monkeypatch.chdir(tmp_path)
     result = invoke(dict(environment, PATH=":.:"), "agent", "list")
-    assert result.returncode == 1 and "ships with" in result.stderr
+    assert result.returncode == 1 and "comes with" in result.stderr
 
 
-def test_windows_executable_paths(monkeypatch, tmp_path):
+def test_windows_runs_sdk_without_native_discovery(monkeypatch, tmp_path, capsys):
     from paradime.cli import handover
 
-    monkeypatch.setattr(handover, "WINDOWS", True)
-    monkeypatch.setenv("PATH", str(tmp_path))
-    current = tmp_path / "paradime.exe"
-    current.touch()
-    assert list(handover.path_candidates("paradime")) == [current]
-    assert handover.same_program(current, tmp_path / "paradime")
-    assert handover.same_program(current, tmp_path / "PARADIME.EXE")
-    assert not handover.same_program(current, tmp_path / "other/paradime.exe")
-
-
-@pytest.mark.parametrize("ctl", [True, False])
-def test_windows_launch_returns_child_status(monkeypatch, tmp_path, ctl):
-    from paradime.cli import handover
+    def forbidden():
+        pytest.fail("Windows must not inspect native candidates")
 
     monkeypatch.setattr(handover, "WINDOWS", True)
-    path = tmp_path / ("paradime-ctl.exe" if ctl else "paradime.exe")
-    executable(path, status=42)
-    monkeypatch.setenv("PATH", str(tmp_path))
-    monkeypatch.setenv("PARADIME_NATIVE", str(path))
+    monkeypatch.setenv("PARADIME_NATIVE", executable(tmp_path / "other" / "paradime.exe"))
+    monkeypatch.setenv("PATH", str(tmp_path / "other"))
     monkeypatch.delenv("PARADIME_CLI_DEPTH", raising=False)
-    monkeypatch.setattr(handover, "trusted", lambda path: True)
-    monkeypatch.setattr(handover, "compatible_version", lambda path: True)
+    monkeypatch.setattr(sys, "argv", ["paradime", "--version"])
+    monkeypatch.setattr(handover, "candidates", forbidden)
     with pytest.raises(SystemExit) as status:
-        if ctl:
-            handover.dispatch("paradime-ctl", ("session", "list"))
-        else:
-            handover.main()
+        handover.main()
+    assert status.value.code == 0
+    assert version("paradime-io") in capsys.readouterr().out
+
+
+def test_windows_ctl_returns_child_status(monkeypatch, tmp_path):
+    from paradime.cli import handover
+
+    monkeypatch.setattr(handover, "WINDOWS", True)
+    executable(tmp_path / "paradime-ctl.exe", status=42)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.delenv("PARADIME_CTL", raising=False)
+    with pytest.raises(SystemExit) as status:
+        handover.dispatch("paradime-ctl", ("session", "list"))
     assert status.value.code == 42
 
 
@@ -268,3 +266,75 @@ def test_untrusted_owner_never_probed(tmp_path, environment, monkeypatch, folder
     monkeypatch.setattr(Path, "stat", stat)
     monkeypatch.setattr(handover, "probe", lambda path: pytest.fail("unsafe probe"))
     assert not handover.compatible_version(path)
+
+
+@pytest.mark.parametrize("inherited", [None, "caller"])
+def test_handover_preserves_python_path_policy(environment, tmp_path, inherited):
+    path = tmp_path / "paradime"
+    executable(path)
+    path.write_text(
+        path.read_text().replace("sys.exit(23)", "print(repr(os.getenv('PYTHONSAFEPATH')))")
+    )
+    if inherited is not None:
+        environment["PYTHONSAFEPATH"] = inherited
+    result = invoke(environment, "version")
+    assert result.returncode == 0
+    assert result.stdout.splitlines()[-1] == repr(inherited)
+
+
+def test_slow_first_probe_recovers(environment, tmp_path):
+    marker = tmp_path / "attempted"
+    executable(
+        tmp_path / "paradime",
+        f"if not os.path.exists({str(marker)!r}):\n        open({str(marker)!r},'w').close()\n        time.sleep(10)\n    print({json.dumps(META)!r})",
+    )
+    assert invoke(environment, "--version").returncode == 0
+    assert marker.exists()
+    assert invoke(environment, "--version").returncode == 23
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [OSError("cannot launch"), subprocess.TimeoutExpired("test", 1), b"", b"bad", b"{}", b"null"],
+)
+def test_transient_probe_result_is_not_cached(monkeypatch, tmp_path, failure):
+    from paradime.cli import handover
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    path = tmp_path / "native"
+    path.touch()
+    replies = iter([failure, json.dumps(META).encode()])
+
+    def probe(path):
+        value = next(replies)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    monkeypatch.setattr(handover, "probe", probe)
+    assert not handover.compatible_version(path)
+    assert handover.compatible_version(path)
+
+
+def test_negative_cache_expires_after_one_day(monkeypatch, tmp_path):
+    from paradime.cli import handover
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    path = tmp_path / "native"
+    path.touch()
+    replies = iter([dict(META, contract_version="2.0"), META])
+    monkeypatch.setattr(handover, "probe", lambda path: json.dumps(next(replies)).encode())
+    assert not handover.compatible_version(path)
+    (cached,) = (tmp_path / ".paradime/cache/native").iterdir()
+    stamp = cached.stat().st_mtime
+    monkeypatch.setattr(handover.time, "time", lambda: stamp + 86399)
+    assert not handover.compatible_version(path)
+    monkeypatch.setattr(handover.time, "time", lambda: stamp + 86400)
+    assert handover.compatible_version(path)
+
+
+def test_empty_ctl_override_uses_path(environment, tmp_path):
+    executable(tmp_path / "paradime-ctl")
+    result = invoke(dict(environment, PARADIME_CTL=""), "agent", "session", "list")
+    assert result.returncode == 23, result.stderr
+    assert json.loads(result.stdout)[0] == ["session", "list"]

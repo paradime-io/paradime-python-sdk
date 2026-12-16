@@ -1,1 +1,16 @@
 os.open(credentials_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+def save_credentials(path):
+    path=path.resolve()
+    temporary_credentials.replace(path)
+
+def save_credentials(path,values):
+    try:
+        fd=os.open(temporary_credentials,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    except OSError as exc:
+        if exc.errno in (errno.EROFS,errno.EACCES) and path.is_file():
+            return _overwrite_existing(path,content)
+        raise
+
+def _overwrite_existing(path, content):
+    stream.truncate(0)
+    stream.write(content)

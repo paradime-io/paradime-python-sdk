@@ -37,13 +37,14 @@ def test_planted(rule):
     violations = check(fixtures / "bad")
     assert len(violations) == {
         "R3": 5,
-        "R5": 8,
+        "R5": 11,
         "R19": 4,
         "R12": 3,
-        "R13": 6,
+        "R13": 9,
         "R8": 7,
-        "R7": 2,
-        "R10": 2,
+        "R7": 4,
+        "R10": 5,
+        "R15": 2,
         "R16": 2,
     }.get(rule, 1)
 
@@ -187,9 +188,31 @@ def calls(root):
             yield path, owner, ast.unparse(node.func), node, guards
 
 
-def handover(root):
+def probe_cache_errors(root):
+    source = root / "paradime/cli" / ("handover.py" if root == ROOT else "sample.py.txt")
     errors = []
+    for function in ast.parse(source.read_text()).body:
+        if not isinstance(function, ast.FunctionDef):
+            continue
+        if function.name == "compatible_version":
+            tests = [ast.unparse(n.test) for n in ast.walk(function) if isinstance(n, ast.If)]
+            if not any("time.time()" in test and "st_mtime" in test for test in tests):
+                errors.append("Unbounded negative probe cache")
+        if function.name == "check_metadata":
+            for handler in (n for n in ast.walk(function) if isinstance(n, ast.ExceptHandler)):
+                if any(
+                    isinstance(n, ast.Return) and ast.unparse(n) == "return False"
+                    for n in ast.walk(handler)
+                ):
+                    errors.append("Probe error classified as incompatible")
+    return errors
+
+
+def handover(root):
+    errors = probe_cache_errors(root)
     for path, owner, name, node, guards in calls(root):
+        if name == "candidates" and owner == "main" and "not WINDOWS" not in conditions(guards):
+            errors.append("Native discovery on Windows")
         if not re.fullmatch(
             r"launch|(?:subprocess\.)?(?:run|call|check_call|check_output|Popen)|(?:os\.)?(?:system|exec\w+|spawn\w+)",
             name,
@@ -241,10 +264,7 @@ def handover(root):
             and "stdin=subprocess.DEVNULL" in text
             and ast.unparse(argv) == "[native_path, METADATA_COMMAND]"
             and marker
-            and (
-                len(env.keys) == 1
-                or (len(env.keys) == 2 and ast.unparse(env.values[1]) == "system_environment()")
-            )
+            and len(env.keys) == 1
             and "native_path.is_absolute()" in conditions(guards)
         ):
             continue
@@ -252,7 +272,7 @@ def handover(root):
             ast.unparse(executable) == "native_path"
             and {"native_path.is_absolute()", "compatible_version(native_path)", "not depth"}
             <= conditions(guards)
-            and "'PYTHONSAFEPATH': '1'" in text
+            and "PYTHONSAFEPATH" not in text
             and marker
         ):
             errors.append(f"{path} {text}")
@@ -284,11 +304,19 @@ def module(root):
 def agent(root):
     errors = []
     for path, owner, name, node, guards in calls(root):
+        if (
+            owner == "dispatch"
+            and name == "click.ClickException"
+            and "override is not None" in conditions(guards)
+        ):
+            errors.append("An empty ctl override must fall back to PATH")
         if owner == "dispatch" and name == "shutil.which":
             errors.append(path)
     for path, cmd in commands(root).items():
         if path.split(" ")[0] != "agent":
             continue
+        if cmd.help != "Manage agent sessions (needs paradime-ctl).":
+            errors.append("Explain agent sessions and the required program")
         body = ast.parse(inspect.getsource(cmd.callback)).body[0].body
         if (
             path != "agent"
@@ -373,8 +401,25 @@ KEYS = "API_ENDPOINT API_KEY API_SECRET WORKSPACE_UID".split()
 
 def permissions(root):
     errors = []
+    source = root / (CLIENT if root == ROOT else "paradime/cli/sample.py.txt")
+    for function in ast.parse(source.read_text()).body:
+        if not isinstance(function, ast.FunctionDef) or function.name != "save_credentials":
+            continue
+        for statement in function.body:
+            if "os.open(temporary_credentials," in ast.unparse(statement) and not isinstance(
+                statement, ast.Try
+            ):
+                errors.append("Handle exclusive credential open failures")
+    writes = [name for _, owner, name, _, _ in calls(root) if owner == "save_credentials"]
+    if "temporary_credentials.replace" in writes and (
+        "path.resolve" not in writes
+        or writes.index("path.resolve") > writes.index("temporary_credentials.replace")
+    ):
+        errors.append("Resolve credential links before replacing the target")
     for path, owner, name, node, guards in calls(root):
         text = ast.unparse(node)
+        if owner == "_overwrite_existing" and name.split(".")[-1] in ("chmod", "fchmod", "replace"):
+            errors.append("Keep the existing credential mode and inode")
         if "credential" not in text.lower() and owner != "login":
             continue
         if name.split(".")[-1] in ("write_text", "write_bytes", "touch", "open"):
@@ -440,7 +485,7 @@ def environment(root):
     for path, key in env_reads(root):
         if key.endswith("_DEPTH") and key.startswith("PARADIME_") and key != "PARADIME_CLI_DEPTH":
             errors.append(f"{path} {key}")
-        if path == "paradime/cli/handover.py" and key in ("PATH", "SYSTEMROOT"):
+        if path == "paradime/cli/handover.py" and key == "PATH":
             continue
         if path.startswith("paradime/cli/") or path in (
             CLIENT,
@@ -473,8 +518,30 @@ LEGACY_PROMPTS = {
 
 def prompts(root):
     errors = []
+    login_answers = {
+        node.func.value
+        for _, owner, _, node, _ in calls(root)
+        if owner == "login"
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "removesuffix"
+        and len(node.args) == 1
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == "\r"
+    }
+    dinoai_calls = [name for _, owner, name, _, _ in calls(root) if owner == "dinoai"]
+    if "prompt_session.prompt" in dinoai_calls:
+        if "sys.stderr.isatty" in dinoai_calls:
+            errors.append("DinoAI must allow redirected stderr")
+        if (
+            "get_cli_client_or_exit" not in dinoai_calls
+            or "sys.stdin.isatty" not in dinoai_calls
+            or dinoai_calls.index("sys.stdin.isatty") < dinoai_calls.index("get_cli_client_or_exit")
+        ):
+            errors.append("DinoAI must resolve credentials before piped input")
     for path, owner, name, node, guards in calls(root):
         if not path.startswith("paradime/cli/"):
+            continue
+        if owner == "dinoai" and name == "prompt_session.prompt":
             continue
         if owner == "dinoai" and name == "click.UsageError" and "--message" in ast.unparse(node):
             errors.append(path)
@@ -484,6 +551,10 @@ def prompts(root):
             and "not sys.stdin.isatty()" not in conditions(guards)
         ):
             errors.append(path)
+        if owner == "login" and name == "click.prompt":
+            if node not in login_answers:
+                errors.append("Legacy login must strip a trailing carriage return")
+            continue
         if name == "confirmed":
             errors.append(path)
         if LEGACY_PROMPTS.get(path.removeprefix("paradime/cli/").removesuffix(".py")) == owner:
@@ -554,6 +625,12 @@ def rows(path):
 
 def rules(root):
     errors = []
+    guide = (root / "CLAUDE.md").read_text()
+    if (
+        "Open PRs into the current feature branch, or main when none is open" not in guide
+        or "feature-paradime-command" in guide
+    ):
+        errors.append("Guide must follow the current PR base")
     seen = set()
     for rule, what, why, mode, check in rows(root / "docs/cli-rules.md"):
         if not what or not why or rule in seen or not re.fullmatch("R[0-9]+", rule):

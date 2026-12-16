@@ -1,6 +1,5 @@
 import hashlib
 import json
-import ntpath
 import os
 import selectors
 import subprocess
@@ -20,8 +19,9 @@ WINDOWS = sys.platform == "win32"
 MINIMUM_VERSION = Version("0.1.0")
 METADATA_LIMIT = 65536
 PROBE_SECONDS = 1.0
+NEGATIVE_CACHE_SECONDS = 24 * 60 * 60
 CTL_HINT = (
-    "paradime-ctl ships with the Paradime ADE desktop app. Install the app, "
+    "paradime-ctl comes with the Paradime desktop app. Install the app, "
     "or set PARADIME_CTL to the path of a paradime-ctl binary."
 )
 
@@ -32,20 +32,13 @@ def program_path(path: Path) -> Path:
     return path
 
 
-def same_program(first: Path, second: Path) -> bool:
-    left, right = program_path(first), program_path(second)
-    if WINDOWS and ntpath.normcase(str(left.resolve())) == ntpath.normcase(str(right.resolve())):
-        return True
-    return left.exists() and right.exists() and left.samefile(right)
-
-
 def candidates() -> Iterator[Path]:
     override = Path(os.getenv("PARADIME_NATIVE", ""))
     if override.is_absolute():
-        yield program_path(override)
+        yield override
     try:
         package = distribution("paradime-native")
-        yield program_path(Path(str(package.locate_file("paradime_native/bin/paradime"))))
+        yield Path(str(package.locate_file("paradime_native/bin/paradime")))
     except PackageNotFoundError:
         pass
     yield from path_candidates("paradime")
@@ -59,18 +52,8 @@ def path_candidates(name: str) -> Iterator[Path]:
 
 
 def trusted(path: Path) -> bool:
-    if sys.platform == "win32":
-        from paradime.cli.windows import trusted_owner
-
-        return trusted_owner(path)
     details = path.stat()
     return details.st_uid in (0, os.getuid()) and not details.st_mode & 0o022
-
-
-def system_environment() -> dict[str, str]:
-    if sys.platform == "win32":
-        return {"SYSTEMROOT": os.environ["SYSTEMROOT"]}
-    return {}
 
 
 def probe(native_path: Path) -> bytes:
@@ -82,19 +65,10 @@ def probe(native_path: Path) -> bytes:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            env={"PARADIME_CLI_DEPTH": "1", **system_environment()},
+            env={"PARADIME_CLI_DEPTH": "1"},
         ) as child:
             try:
                 assert child.stdout is not None
-                if sys.platform == "win32":
-                    from paradime.cli.windows import read_pipe
-
-                    result = read_pipe(child.stdout, deadline, METADATA_LIMIT)
-                    return (
-                        result
-                        if child.wait(timeout=max(0, deadline - time.monotonic())) == 0
-                        else b""
-                    )
                 with selectors.DefaultSelector() as selector:
                     selector.register(child.stdout, selectors.EVENT_READ)
                     while len(data) <= METADATA_LIMIT and time.monotonic() < deadline:
@@ -121,34 +95,45 @@ def compatible_version(native_path: Path) -> bool:
     cache = Path.home() / ".paradime" / "cache" / "native" / digest
     try:
         cached = cache.read_bytes()
-        if cached in (b"yes", b"no"):
-            return cached == b"yes"
+        if cached == b"yes":
+            return True
+        if (
+            cached == b"incompatible"
+            and 0 <= time.time() - cache.stat().st_mtime < NEGATIVE_CACHE_SECONDS
+        ):
+            return False
     except OSError:
         pass
     compatible = check_metadata(native_path)
+    if compatible is None:
+        return False
     try:
         cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=cache.parent, delete=False) as stream:
-            stream.write(b"yes" if compatible else b"no")
+            stream.write(b"yes" if compatible else b"incompatible")
         os.replace(stream.name, cache)
     except OSError:
         pass
     return compatible
 
 
-def check_metadata(native_path: Path) -> bool:
+def check_metadata(native_path: Path) -> bool | None:
     try:
         metadata = json.loads(probe(native_path))
-        return (
-            isinstance(metadata, dict)
-            and metadata.get("program") == "paradime"
-            and isinstance(metadata.get("contract_version"), str)
-            and Version(metadata["contract_version"]).major == Version(CONTRACT_VERSION).major
-            and isinstance(metadata.get("version"), str)
-            and Version(metadata["version"]) >= MINIMUM_VERSION
-        )
+        if not isinstance(metadata, dict) or not all(
+            isinstance(metadata.get(key), str) and metadata[key]
+            for key in ("program", "contract_version", "version")
+        ):
+            return None
+        contract = Version(metadata["contract_version"])
+        version = Version(metadata["version"])
     except (ValueError, OSError, subprocess.TimeoutExpired, RecursionError):
-        return False
+        return None
+    return (
+        metadata["program"] == "paradime"
+        and contract.major == Version(CONTRACT_VERSION).major
+        and version >= MINIMUM_VERSION
+    )
 
 
 def launch(path: Path, args: list[str], env: dict[str, str]) -> None:
@@ -161,7 +146,7 @@ def launch(path: Path, args: list[str], env: dict[str, str]) -> None:
 
 def main() -> None:
     depth = os.getenv("PARADIME_CLI_DEPTH")
-    if not depth and sys.argv[1:] != [METADATA_COMMAND]:
+    if not WINDOWS and not depth and sys.argv[1:] != [METADATA_COMMAND]:
         seen = set()
         for candidate in candidates():
             try:
@@ -174,7 +159,7 @@ def main() -> None:
                 native_path = candidate.resolve(strict=True)
                 if (
                     native_path in seen
-                    or same_program(native_path, Path(sys.argv[0]))
+                    or native_path.samefile(sys.argv[0])
                     or not os.access(native_path, os.X_OK)
                     or not trusted(native_path)
                     or not trusted(native_path.parent)
@@ -194,7 +179,6 @@ def main() -> None:
                         {
                             **os.environ,
                             "PARADIME_SDK_PYTHON": sys.executable,
-                            "PYTHONSAFEPATH": "1",
                             "PARADIME_CLI_DEPTH": "1",
                         },
                     )
@@ -207,7 +191,7 @@ def main() -> None:
 
 def dispatch(program: str, args: tuple[str, ...]) -> None:
     override = os.getenv("PARADIME_CTL")
-    if override is not None and not Path(override).is_absolute():
+    if override and not Path(override).is_absolute():
         raise click.ClickException("PARADIME_CTL must be an absolute path.")
     choices = (program_path(Path(override)),) if override else path_candidates(program)
     for ctl_path in choices:
@@ -227,6 +211,6 @@ class ForwardCommand(click.Command):
         return []
 
 
-@click.command(cls=ForwardCommand, help="Forward commands to paradime-ctl.")
+@click.command(cls=ForwardCommand, help="Manage agent sessions (needs paradime-ctl).")
 def agent(args: tuple[str, ...]) -> None:
     return dispatch("paradime-ctl", args)

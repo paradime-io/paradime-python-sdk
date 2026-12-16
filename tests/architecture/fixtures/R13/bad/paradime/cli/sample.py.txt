@@ -12,3 +12,11 @@ def auth_login():
     if secret.startswith("prdm_cmp_"):
         if not with_token:
             workspace=prompt_for_workspace()
+def dinoai():
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        return
+    client = get_cli_client_or_exit()
+    prompt_session.prompt("> ")
+
+def login():
+    return click.prompt("Endpoint")

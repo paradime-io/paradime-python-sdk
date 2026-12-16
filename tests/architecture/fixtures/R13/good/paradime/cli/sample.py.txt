@@ -10,3 +10,11 @@ def auth_login():
     if secret.startswith("prdm_cmp_"):
         if workspace is None and with_token and not sys.stdin.isatty():
             workspace=sys.stdin.readline().strip()
+def dinoai():
+    client = get_cli_client_or_exit()
+    if not sys.stdin.isatty():
+        return
+    prompt_session.prompt("> ")
+
+def login():
+    return click.prompt("Endpoint").removesuffix("\r")

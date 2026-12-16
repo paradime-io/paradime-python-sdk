@@ -1,5 +1,5 @@
 import click
 cli = click.Group()
-@cli.command()
+@cli.command(help="Forward commands to paradime-ctl.")
 def agent(args):
     return run_session(args)
