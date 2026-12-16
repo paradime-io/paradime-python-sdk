@@ -1,1 +1,1 @@
-os.getenv("HOMEBREW_PREFIX")
+os.getenv("PATH")

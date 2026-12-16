@@ -1,9 +1,11 @@
+import hashlib
 import json
 import os
 import selectors
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterator
 from importlib.metadata import PackageNotFoundError, distribution
@@ -30,13 +32,19 @@ def candidates() -> Iterator[Path]:
         yield Path(str(package.locate_file("paradime_native/bin/paradime")))
     except PackageNotFoundError:
         pass
-    yield Path.home() / ".local/bin/paradime"
-    prefix = Path(os.getenv("HOMEBREW_PREFIX", ""))
-    if prefix.is_absolute():
-        yield prefix / "bin/paradime"
-    yield Path("/opt/homebrew/bin/paradime")
-    yield Path("/usr/local/bin/paradime")
-    yield Path("/home/linuxbrew/.linuxbrew/bin/paradime")
+    yield from path_candidates("paradime")
+
+
+def path_candidates(name: str) -> Iterator[Path]:
+    for entry in os.getenv("PATH", "").split(os.pathsep):
+        directory = Path(entry)
+        if directory.is_absolute():
+            yield directory / name
+
+
+def trusted(path: Path) -> bool:
+    details = path.stat()
+    return details.st_uid in (0, os.getuid()) and not details.st_mode & 0o022
 
 
 def probe(native_path: Path) -> bytes:
@@ -48,7 +56,7 @@ def probe(native_path: Path) -> bytes:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            env={**os.environ, "PARADIME_CLI_DEPTH": "1"},
+            env={"PARADIME_CLI_DEPTH": "1"},
         ) as child:
             try:
                 assert child.stdout is not None
@@ -70,6 +78,30 @@ def probe(native_path: Path) -> bytes:
 
 
 def compatible_version(native_path: Path) -> bool:
+    if not trusted(native_path) or not trusted(native_path.parent):
+        return False
+    info = native_path.stat()
+    key = f"{native_path}:{info.st_mtime_ns}:{info.st_size}:1:{MINIMUM_VERSION}"
+    digest = hashlib.sha256(os.fsencode(key)).hexdigest()
+    cache = Path.home() / ".paradime" / "cache" / "native" / digest
+    try:
+        cached = cache.read_bytes()
+        if cached in (b"yes", b"no"):
+            return cached == b"yes"
+    except OSError:
+        pass
+    compatible = check_metadata(native_path)
+    try:
+        cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=cache.parent, delete=False) as stream:
+            stream.write(b"yes" if compatible else b"no")
+        os.replace(stream.name, cache)
+    except OSError:
+        pass
+    return compatible
+
+
+def check_metadata(native_path: Path) -> bool:
     try:
         metadata = json.loads(probe(native_path))
         return (
@@ -90,11 +122,19 @@ def main() -> None:
         seen = set()
         for candidate in candidates():
             try:
+                if (
+                    not candidate.is_absolute()
+                    or not candidate.is_file()
+                    or not trusted(candidate.parent)
+                ):
+                    continue
                 native_path = candidate.resolve(strict=True)
                 if (
                     native_path in seen
                     or native_path.samefile(sys.argv[0])
-                    or not native_path.is_file()
+                    or not os.access(native_path, os.X_OK)
+                    or not trusted(native_path)
+                    or not trusted(native_path.parent)
                 ):
                     continue
                 seen.add(native_path)
@@ -102,19 +142,19 @@ def main() -> None:
                     header = stream.read(4096)
                 if header.startswith(b"#!") and b"from paradime.cli" in header:
                     continue
+                if not depth and native_path.is_absolute() and compatible_version(native_path):
+                    os.execve(
+                        native_path,
+                        [str(native_path), *sys.argv[1:]],
+                        {
+                            **os.environ,
+                            "PARADIME_SDK_PYTHON": sys.executable,
+                            "PYTHONSAFEPATH": "1",
+                            "PARADIME_CLI_DEPTH": "1",
+                        },
+                    )
             except (OSError, RuntimeError):
                 continue
-            if not depth and native_path.is_absolute() and compatible_version(native_path):
-                os.execve(
-                    native_path,
-                    [str(native_path), *sys.argv[1:]],
-                    {
-                        **os.environ,
-                        "PARADIME_SDK_PYTHON": sys.executable,
-                        "PYTHONSAFEPATH": "1",
-                        "PARADIME_CLI_DEPTH": "1",
-                    },
-                )
     from paradime.cli.cli import cli
 
     cli()

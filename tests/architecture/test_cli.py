@@ -36,7 +36,7 @@ def test_planted(rule):
     violations = check(fixtures / "bad")
     assert len(violations) == {
         "R3": 2,
-        "R5": 5,
+        "R5": 6,
         "R12": 2,
         "R13": 3,
         "R8": 3,
@@ -213,6 +213,7 @@ def handover(root):
             and name == "subprocess.Popen"
             and ast.unparse(argv) == "[native_path, '__paradime-metadata']"
             and marker
+            and len(env.keys) == 1
             and "native_path.is_absolute()" in conditions(guards)
         ):
             continue
@@ -389,7 +390,7 @@ def environment(root):
             pairs.discard(tuple(ast.literal_eval(node.args[0])))
     errors = [key for key, alias in pairs]
     for path, key in env_reads(root):
-        if path == "paradime/cli/handover.py" and key == "HOMEBREW_PREFIX":
+        if path == "paradime/cli/handover.py" and key == "PATH":
             continue
         if path.startswith("paradime/cli/") or path in (
             CLIENT,

@@ -66,7 +66,7 @@ def test_discovery_order_and_original_arguments(tmp_path, environment):
     paths = [
         tmp_path / "override",
         tmp_path / "paradime_native/bin/paradime",
-        tmp_path / ".local/bin/paradime",
+        tmp_path / "paradime",
     ]
     for i, path in enumerate(paths):
         executable(path, status=20 + i)
@@ -96,9 +96,8 @@ def test_incompatible_or_unresponsive_native_falls_back(environment, tmp_path, p
 
 
 def test_ignore_self_and_path(tmp_path, environment):
-    executable(tmp_path / "paradime")
-    link = tmp_path / ".local/bin/paradime"
-    link.parent.mkdir(parents=True)
+    link = tmp_path / "paradime"
+    link.parent.mkdir(parents=True, exist_ok=True)
     link.symlink_to(SCRIPT)
     environment["PARADIME_NATIVE"] = "paradime"
     assert invoke(environment, "--version").returncode == 0
@@ -123,11 +122,11 @@ def test_ctl_override_path_and_missing(environment, tmp_path):
     )
 
 
-def test_custom_homebrew_prefix(environment, tmp_path):
+def test_no_fixed_probes(environment, tmp_path):
     environment["HOMEBREW_PREFIX"] = str(tmp_path / "brew")
     executable(tmp_path / "brew/bin/paradime")
     result = invoke(environment, "version")
-    assert result.returncode == 23
+    assert result.returncode == 0
 
 
 def test_no_colour_even_when_forced(environment):
@@ -135,8 +134,36 @@ def test_no_colour_even_when_forced(environment):
     assert result.returncode == 0 and "\x1b" not in result.stdout + result.stderr
 
 
-def test_safe_return_path(environment,tmp_path,monkeypatch):
+def test_safe_return_path(environment, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path/"click.py").write_text("raise RuntimeError('shadowed')")
-    result=invoke(environment,"--version",module=True)
-    assert result.returncode==0,result.stderr
+    (tmp_path / "click.py").write_text("raise RuntimeError('shadowed')")
+    result = invoke(environment, "--version", module=True)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "response", ["print('invalid')", "time.sleep(10)", f"print({json.dumps(META)!r})"]
+)
+def test_probe_cache_and_scrubbing(environment, tmp_path, response):
+    marker = tmp_path / "record"
+    path = tmp_path / "paradime"
+    environment.update(PARADIME_API_SECRET="secret", API_KEY="secret", OTHER_TOKEN="secret")
+    executable(path, f"open({str(marker)!r},'a').write(str(dict(os.environ))+'\\n'); {response}")
+    for _ in range(2):
+        invoke(environment, "--version")
+    assert len(marker.read_text().splitlines()) == 1
+    assert "secret" not in marker.read_text()
+    path.write_text(path.read_text() + "\n")
+    invoke(environment, "--version")
+    assert len(marker.read_text().splitlines()) == 2
+
+
+@pytest.mark.parametrize("location", ["file", "folder"])
+def test_unsafe_permissions_skip_probe(environment, tmp_path, location):
+    folder = tmp_path / "bin"
+    marker = tmp_path / "record"
+    path = folder / "paradime"
+    environment["PARADIME_NATIVE"] = executable(path, f"open({str(marker)!r},'w').close()")
+    (folder if location == "folder" else path).chmod(0o777)
+    invoke(environment, "--version")
+    assert not marker.exists()
