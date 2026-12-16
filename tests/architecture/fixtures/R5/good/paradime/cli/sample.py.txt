@@ -25,3 +25,9 @@ def compatible_version(path):
 def main():
     if not WINDOWS:
         candidates()
+
+def trusted(path):
+    details = path.stat()
+    if details.st_uid not in (0, os.getuid()) or details.st_mode & stat.S_IWOTH:
+        return False
+    return not details.st_mode & stat.S_IWGRP or private_primary_group(details.st_gid)

@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import selectors
+import stat
 import subprocess
 import sys
 import tempfile
@@ -51,9 +52,25 @@ def path_candidates(name: str) -> Iterator[Path]:
             yield program_path(directory / name)
 
 
+def private_primary_group(gid: int) -> bool:
+    try:
+        import grp
+        import pwd
+
+        user = pwd.getpwuid(os.getuid())
+        if gid != user.pw_gid:
+            return False
+        group = grp.getgrgid(gid)
+    except (ImportError, KeyError, OSError):
+        return False
+    return group.gr_name == user.pw_name and all(member == user.pw_name for member in group.gr_mem)
+
+
 def trusted(path: Path) -> bool:
     details = path.stat()
-    return details.st_uid in (0, os.getuid()) and not details.st_mode & 0o022
+    if details.st_uid not in (0, os.getuid()) or details.st_mode & stat.S_IWOTH:
+        return False
+    return not details.st_mode & stat.S_IWGRP or private_primary_group(details.st_gid)
 
 
 def probe(native_path: Path) -> bytes:

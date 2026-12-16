@@ -37,7 +37,7 @@ def test_planted(rule):
     violations = check(fixtures / "bad")
     assert len(violations) == {
         "R3": 5,
-        "R5": 11,
+        "R5": 12,
         "R19": 4,
         "R11": 3,
         "R12": 4,
@@ -189,12 +189,23 @@ def calls(root):
             yield path, owner, ast.unparse(node.func), node, guards
 
 
-def probe_cache_errors(root):
+def handover_source_errors(root):
     source = root / "paradime/cli" / ("handover.py" if root == ROOT else "sample.py.txt")
     errors = []
     for function in ast.parse(source.read_text()).body:
         if not isinstance(function, ast.FunctionDef):
             continue
+        if function.name == "trusted":
+            names = {
+                ast.unparse(n)
+                for n in ast.walk(function)
+                if isinstance(n, (ast.Attribute, ast.Call))
+            }
+            if (
+                not {"stat.S_IWOTH", "stat.S_IWGRP", "private_primary_group(details.st_gid)"}
+                <= names
+            ):
+                errors.append("Check world writes separately from private primary group writes")
         if function.name == "compatible_version":
             tests = [ast.unparse(n.test) for n in ast.walk(function) if isinstance(n, ast.If)]
             if not any("time.time()" in test and "st_mtime" in test for test in tests):
@@ -210,7 +221,7 @@ def probe_cache_errors(root):
 
 
 def handover(root):
-    errors = probe_cache_errors(root)
+    errors = handover_source_errors(root)
     for path, owner, name, node, guards in calls(root):
         if name == "candidates" and owner == "main" and "not WINDOWS" not in conditions(guards):
             errors.append("Native discovery on Windows")

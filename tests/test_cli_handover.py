@@ -338,3 +338,65 @@ def test_empty_ctl_override_uses_path(environment, tmp_path):
     result = invoke(dict(environment, PARADIME_CTL=""), "agent", "session", "list")
     assert result.returncode == 23, result.stderr
     assert json.loads(result.stdout)[0] == ["session", "list"]
+
+
+@pytest.mark.parametrize("members", [[], ["owner"]])
+def test_private_group_install_is_trusted(tmp_path, monkeypatch, members):
+    import grp
+    import pwd
+    from types import SimpleNamespace
+
+    from paradime.cli import handover
+
+    folder = tmp_path / "bin"
+    path = folder / "paradime"
+    executable(path)
+    for target in (path, folder):
+        target.chmod(0o775)
+    gid = path.stat().st_gid
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: SimpleNamespace(pw_name="owner", pw_gid=gid))
+    monkeypatch.setattr(
+        grp, "getgrgid", lambda gid: SimpleNamespace(gr_name="owner", gr_mem=members)
+    )
+    assert handover.compatible_version(path)
+    members.append("other")
+    assert not handover.compatible_version(path)
+
+
+@pytest.mark.parametrize(
+    "mode,primary,name,members",
+    [
+        (0o775, True, "owner", ["other"]),
+        (0o775, True, "owner", ["owner", "other"]),
+        (0o775, True, "shared", []),
+        (0o775, False, "owner", []),
+        (0o777, True, "owner", []),
+        (0o757, True, "owner", []),
+        (0o775, True, None, []),
+    ],
+)
+def test_unsafe_install_is_refused(tmp_path, monkeypatch, mode, primary, name, members):
+    import grp
+    import pwd
+    from types import SimpleNamespace
+
+    from paradime.cli import handover
+
+    path = tmp_path / "native"
+    path.touch()
+    path.chmod(mode)
+    gid = path.stat().st_gid
+
+    def lookup(group_id):
+        if name is None:
+            raise KeyError(group_id)
+        return SimpleNamespace(gr_name=name, gr_mem=members)
+
+    monkeypatch.setattr(
+        pwd,
+        "getpwuid",
+        lambda uid: SimpleNamespace(pw_name="owner", pw_gid=gid if primary else gid + 1),
+    )
+    monkeypatch.setattr(grp, "getgrgid", lookup)
+    assert not handover.trusted(path)

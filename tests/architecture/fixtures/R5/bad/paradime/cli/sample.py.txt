@@ -28,3 +28,7 @@ def compatible_version(path):
     return cache.read_bytes()==b"yes"
 def main():
     candidates()
+
+def trusted(path):
+    details = path.stat()
+    return details.st_uid in (0, os.getuid()) and not details.st_mode & 0o022
