@@ -49,3 +49,6 @@ For every miss found by review or CI, fix it in the same PR. Add a rule line, a 
 | 2026-12-15 | #175 | scoped-error-guard | A direct token read could bypass file-based scope in credential errors | R11 | direct_run_token_read and the get_env_var_from_aliases guard check | Automatic | |
 | 2026-12-15 | #175 | guard-returns | An earlier return could bypass a valid final guard | R11 | guard_return and test_R11_rejects_additional_returns | Automatic | |
 | 2026-12-15 | #175 | guard-fixture | The bad fixture no longer exercised the personal credential exclusion | R11 | test_planted asserts the exact exclusion message | Automatic | |
+| 2026-12-16 | #176 | json-default | A global --json consumed by the front door left SDK commands in human mode. | R20 | json_defaults and test_front_door_output | Automatic | |
+| 2026-12-16 | #176 | scoped-auth-exit | Missing SDK credentials returned 1 in scoped runs, hiding authentication failures. | R21 | credential_exits and test_missing_credentials_exit | Automatic | |
+| 2026-12-16 | #176 | routed-interrupt | Click reported Ctrl+C as an ordinary abort through the front door. | R22 | interrupt_exits, test_click_prompt_interrupt and test_dinoai_interrupt | Automatic | |
