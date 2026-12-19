@@ -58,6 +58,13 @@ DINOAI_AGENT_SYNC_RESULT_FIELDS = """
     }
 """
 
+PREFLIGHT_DIFF_RESULT_FIELDS = """
+    ... on PreflightDiffResult {
+        runId
+        reportId
+    }
+"""
+
 
 def admin_job_fields(*result_fields: str) -> str:
     return f"""
@@ -82,6 +89,7 @@ ADMIN_JOB_FIELDS = admin_job_fields(
     GIT_REPOSITORY_CONNECT_RESULT_FIELDS,
     GIT_REPOSITORY_CHECK_RESULT_FIELDS,
     DINOAI_AGENT_SYNC_RESULT_FIELDS,
+    PREFLIGHT_DIFF_RESULT_FIELDS,
 )
 
 
@@ -98,6 +106,7 @@ class AdminJobKind(OpenEnum):
     CONNECT_GIT_REPOSITORY = "CONNECT_GIT_REPOSITORY"
     CHECK_GIT_REPOSITORY = "CHECK_GIT_REPOSITORY"
     SYNC_DINOAI_AGENT_DEFINITIONS_FROM_CODE = "SYNC_DINOAI_AGENT_DEFINITIONS_FROM_CODE"
+    TRIGGER_PREFLIGHT = "TRIGGER_PREFLIGHT"
     UNKNOWN = "UNKNOWN"
 
 
@@ -168,11 +177,17 @@ class DinoAiAgentSyncResult(AdminModel):
     is_fetched: Optional[bool] = None
 
 
+class PreflightDiffResult(AdminModel):
+    run_id: int
+    report_id: Optional[int] = None
+
+
 AdminJobResult = Union[
     DeployBoltSchedulesResult,
     GitRepositoryConnectResult,
     GitRepositoryCheckResult,
     DinoAiAgentSyncResult,
+    PreflightDiffResult,
 ]
 
 RESULT_BY_TYPENAME: Dict[str, Type[AdminModel]] = {
@@ -182,6 +197,7 @@ RESULT_BY_TYPENAME: Dict[str, Type[AdminModel]] = {
         GitRepositoryConnectResult,
         GitRepositoryCheckResult,
         DinoAiAgentSyncResult,
+        PreflightDiffResult,
     )
 }
 
