@@ -524,7 +524,8 @@ class AdminSecretsClient:
 
         Args:
             name (str): The name of the secret to change.
-            store (SecretStore, optional): Where the value lives. `PARADIME` is not accepted.
+            store (SecretStore, optional): Where the value lives. A secret can't be moved to
+                `PARADIME`.
             connection_uid (str, optional): The uid of the connection that reads the value.
             locator (str, optional): Where the value is in the store.
             json_key (str, optional): The key to take when the stored value is a JSON object.

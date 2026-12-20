@@ -85,8 +85,8 @@ class SecretManagerCloud(OpenEnum):
 
 class SecretStore(OpenEnum):
     """
-    Where a secret's value lives. `PARADIME` is read on secrets created in the app before
-    secret managers; `create` and `update` do not accept it.
+    Where a secret's value lives. `PARADIME` is read on a secret whose value is stored in
+    Paradime: `create` does not accept it, and `update` does not move a secret to it.
     """
 
     PARADIME = "PARADIME"
