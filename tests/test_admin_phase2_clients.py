@@ -16,11 +16,8 @@ from paradime.apis.admin.dinoai.types import (
 )
 from paradime.apis.admin.exception import AdminConflictException, AdminNotFoundException, ErrorCode
 from paradime.apis.admin.integrations.types import (
-    AwsSecretsManagerConfigInput,
-    AwsSecretsManagerSettings,
     DatadogIntegrationInput,
     DatadogSite,
-    ExternalSecretsProviderName,
     IntegrationName,
     LookerIntegrationInput,
     LookerSettings,
@@ -581,53 +578,22 @@ class TestIntegrations:
         }
         assert transport.calls[1].variables == {"input": {"name": "DATADOG"}}
 
-    def test_external_secrets_providers(self) -> None:
-        provider = {
-            "name": "AWS",
-            "settings": {
-                "__typename": "AwsSecretsManagerSettings",
-                "accessKeyIdHint": "AKIA…WXYZ",
-                "hasSecretAccessKey": True,
-            },
-        }
-        admin, transport = _admin(
-            {"setExternalSecretsProvider": {"provider": provider}},
-            {"deleteExternalSecretsProvider": {"name": "AWS"}},
-        )
+    def test_the_old_secret_manager_methods_are_gone(self) -> None:
+        admin, _ = _admin()
 
-        saved = admin.integrations.set_external_secrets_provider(
-            AwsSecretsManagerConfigInput(
-                access_key_id="AKIA", secret_access_key="sk", role_arn="arn", region="eu-west-1"
-            ),
-            test_reference="aws:prod/db#password",
-        )
-        deleted = admin.integrations.delete_external_secrets_provider(
-            ExternalSecretsProviderName.AWS
-        )
-
-        assert transport.calls[0].variables == {
-            "input": {
-                "provider": {
-                    "aws": {
-                        "accessKeyId": "AKIA",
-                        "secretAccessKey": "sk",
-                        "roleArn": "arn",
-                        "region": "eu-west-1",
-                    }
-                },
-                "testReference": "aws:prod/db#password",
-            }
-        }
-        assert isinstance(saved.settings, AwsSecretsManagerSettings)
-        assert deleted == ExternalSecretsProviderName.AWS
+        for method in (
+            "list_external_secrets_providers",
+            "set_external_secrets_provider",
+            "test_external_secret_reference",
+            "delete_external_secrets_provider",
+        ):
+            assert not hasattr(admin.integrations, method)
 
     def test_an_unsupported_config_is_refused(self) -> None:
         admin, _ = _admin()
 
         with pytest.raises(TypeError):
-            admin.integrations.set(
-                AwsSecretsManagerConfigInput(access_key_id="a", role_arn="r", region="x")
-            )
+            admin.integrations.set(SetAlertNotificationsInput(category=AlertCategory.BOLT_SYSTEM))
 
 
 AGENT = {"slug": "analyst", "name": "Analyst", "model": "SONNET", "source": "UI"}

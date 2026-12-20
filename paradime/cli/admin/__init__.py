@@ -8,6 +8,7 @@ from paradime.cli.admin.environments import environments
 from paradime.cli.admin.git import git
 from paradime.cli.admin.integrations import integrations
 from paradime.cli.admin.jobs import jobs
+from paradime.cli.admin.secrets import secrets
 from paradime.cli.admin.setup_status import setup_status
 from paradime.cli.admin.usage import usage
 from paradime.cli.admin.users import users
@@ -36,3 +37,4 @@ admin.add_command(setup_status)
 admin.add_command(users)
 admin.add_command(integrations)
 admin.add_command(agent_integrations)
+admin.add_command(secrets)

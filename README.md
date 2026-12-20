@@ -157,6 +157,39 @@ paradime admin bolt schedules update nightly --config nightly.yml
 paradime admin bolt schedules list --json
 ```
 
+`paradime.admin.secrets` manages the secret manager connections and secrets of **Settings >
+Secrets**. It needs the **Secrets admin** capability group and the Paradime Security Pack, not
+the Enterprise plan. A connection signs in to AWS, Google Cloud or Azure with workload identity
+federation, so no credential is sent. No method reads or returns a secret's value.
+
+```python
+from paradime.apis.admin.secrets.types import (
+    AwsSecretManagerSettingsInput,
+    SecretManagerCloud,
+    SecretStore,
+)
+
+connection = paradime.admin.secrets.create_connection("AWS prod", SecretManagerCloud.AWS)
+print(connection.setup.audience, connection.setup.trust_policy)  # set up the IAM role with these
+paradime.admin.secrets.update_connection(
+    connection.uid,
+    settings=AwsSecretManagerSettingsInput(
+        role_arn="arn:aws:iam::123456789012:role/paradime-secrets", region="eu-west-2"
+    ),
+)
+paradime.admin.secrets.test_connection(connection.uid, locator="prod/warehouse")
+secret = paradime.admin.secrets.create(
+    "warehouse_password", SecretStore.AWS_SECRETS_MANAGER, connection.uid, "prod/warehouse",
+    json_key="password",
+)
+paradime.admin.environment_variables.set({"DBT_PASSWORD": secret.reference})
+```
+
+`test_connection` and `secrets.test` raise `AdminConnectionTestFailedException` when the test
+fails. `secrets.get(name)` also reads every place that references the secret, in `usages`. The
+CLI has the same operations under `paradime admin secrets` and `paradime admin secrets
+connections`.
+
 `paradime.admin.connections.create` saves a new connection: sending the same settings again
 returns the stored one, and a connection that exists with other settings raises
 `AdminConflictException`. `update` changes an existing connection, replacing its warehouse

@@ -9,6 +9,7 @@ from paradime.apis.admin.git.client import AdminGitClient
 from paradime.apis.admin.integrations.client import AdminIntegrationsClient
 from paradime.apis.admin.jobs.client import AdminJobsClient
 from paradime.apis.admin.notifications.client import AdminNotificationsClient
+from paradime.apis.admin.secrets.client import AdminSecretsClient
 from paradime.apis.admin.setup_status.client import AdminSetupStatusClient
 from paradime.apis.admin.transport import AdminTransport
 from paradime.apis.admin.usage.client import AdminUsageClient
@@ -20,8 +21,8 @@ from paradime.client.api_client import APIClient
 class AdminClient:
     """
     The Paradime Administration API: workspaces, git, warehouse connections, environments,
-    environment variables, usage, users, notifications, Bolt, integrations, DinoAI, the
-    onboarding checklist and async jobs.
+    environment variables, usage, users, notifications, Bolt, integrations, secrets, DinoAI,
+    the onboarding checklist and async jobs.
 
     The Admin API is available on the Enterprise plan. Errors raise the `AdminApiException`
     subclass of their `extensions.code`, and rate-limited requests are retried after the wait
@@ -39,8 +40,9 @@ class AdminClient:
         users (AdminUsersClient): Users, their invitations and roles, and auto-join domains.
         notifications (AdminNotificationsClient): Slack and email alerts.
         bolt (AdminBoltClient): UI-defined schedules, schedule deploys and Trigger URLs.
-        integrations (AdminIntegrationsClient): Integrations, DinoAI agent integrations and
-            external secret managers.
+        integrations (AdminIntegrationsClient): Integrations and DinoAI agent integrations.
+        secrets (AdminSecretsClient): Secret manager connections and secrets. Needs the
+            Paradime Security Pack, not the Enterprise plan.
         dinoai (AdminDinoAiClient): DinoAI agent definitions and settings.
         setup_status (AdminSetupStatusClient): A workspace's onboarding checklist.
     """
@@ -58,5 +60,6 @@ class AdminClient:
         self.notifications = AdminNotificationsClient(self.transport)
         self.bolt = AdminBoltClient(self.transport)
         self.integrations = AdminIntegrationsClient(self.transport)
+        self.secrets = AdminSecretsClient(self.transport)
         self.dinoai = AdminDinoAiClient(self.transport)
         self.setup_status = AdminSetupStatusClient(self.transport)
