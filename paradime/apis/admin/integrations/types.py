@@ -88,30 +88,6 @@ WORKSPACE_INTEGRATION_FIELDS = """
     }
 """
 
-EXTERNAL_SECRETS_PROVIDER_FIELDS = """
-    name
-    lastValidatedAt
-    settings {
-        __typename
-        ... on AwsSecretsManagerSettings {
-            accessKeyIdHint
-            roleArn
-            region
-            hasSecretAccessKey
-        }
-        ... on AzureKeyVaultSettings {
-            tenantId
-            clientId
-            defaultVaultUrl
-            hasClientSecret
-        }
-        ... on GcpSecretManagerSettings {
-            defaultProject
-            hasServiceAccountJson
-        }
-    }
-"""
-
 AGENT_INTEGRATION_FIELDS = """
     name
     displayName
@@ -202,13 +178,6 @@ class AgentIntegrationStatus(OpenEnum):
     CONNECTED = "CONNECTED"
     PENDING_USER_ACTION = "PENDING_USER_ACTION"
     UNAVAILABLE = "UNAVAILABLE"
-    UNKNOWN = "UNKNOWN"
-
-
-class ExternalSecretsProviderName(OpenEnum):
-    AWS = "AWS"
-    AZURE = "AZURE"
-    GCP = "GCP"
     UNKNOWN = "UNKNOWN"
 
 
@@ -303,25 +272,6 @@ class RootlySettings(AdminModel):
     has_api_key: Optional[bool] = None
 
 
-class AwsSecretsManagerSettings(AdminModel):
-    access_key_id_hint: Optional[str] = None
-    role_arn: Optional[str] = None
-    region: Optional[str] = None
-    has_secret_access_key: Optional[bool] = None
-
-
-class AzureKeyVaultSettings(AdminModel):
-    tenant_id: Optional[str] = None
-    client_id: Optional[str] = None
-    default_vault_url: Optional[str] = None
-    has_client_secret: Optional[bool] = None
-
-
-class GcpSecretManagerSettings(AdminModel):
-    default_project: Optional[str] = None
-    has_service_account_json: Optional[bool] = None
-
-
 def _settings_by_typename(*classes: Type[AdminModel]) -> Dict[str, Type[AdminModel]]:
     return {settings.__name__: settings for settings in classes}
 
@@ -345,9 +295,6 @@ INTEGRATION_SETTINGS = _settings_by_typename(
     IncidentIoSettings,
     RootlySettings,
 )
-SECRETS_PROVIDER_SETTINGS = _settings_by_typename(
-    AwsSecretsManagerSettings, AzureKeyVaultSettings, GcpSecretManagerSettings
-)
 
 
 def _parse_settings(value: Any, classes: Dict[str, Type[AdminModel]]) -> Any:
@@ -369,16 +316,6 @@ class WorkspaceIntegration(AdminModel):
         return _parse_settings(value, INTEGRATION_SETTINGS)
 
 
-class ExternalSecretsProvider(AdminModel):
-    name: ExternalSecretsProviderName
-    last_validated_at: Optional[datetime] = None
-    settings: Optional[Any] = None
-
-    @validator("settings", pre=True)
-    def _settings(cls, value: Any) -> Any:
-        return _parse_settings(value, SECRETS_PROVIDER_SETTINGS)
-
-
 class AgentIntegration(AdminModel):
     name: AgentIntegrationName
     display_name: Optional[str] = None
@@ -390,11 +327,6 @@ class AgentIntegration(AdminModel):
 
 class IntegrationTestResult(AdminModel):
     name: IntegrationName
-    tested_at: datetime
-
-
-class ExternalSecretReferenceTestResult(AdminModel):
-    provider: ExternalSecretsProviderName
     tested_at: datetime
 
 
@@ -515,28 +447,3 @@ class IntegrationConfigInput(AdminInputModel):
     pagerduty: Optional[PagerDutyIntegrationInput] = None
     incident_io: Optional[IncidentIoIntegrationInput] = None
     rootly: Optional[RootlyIntegrationInput] = None
-
-
-class AwsSecretsManagerConfigInput(AdminInputModel):
-    access_key_id: str
-    secret_access_key: Optional[str] = None
-    role_arn: str
-    region: str
-
-
-class AzureKeyVaultConfigInput(AdminInputModel):
-    tenant_id: str
-    client_id: str
-    client_secret: Optional[str] = None
-    default_vault_url: Optional[str] = None
-
-
-class GcpSecretManagerConfigInput(AdminInputModel):
-    service_account_json: Optional[str] = None
-    default_project: Optional[str] = None
-
-
-class ExternalSecretsProviderConfigInput(AdminInputModel):
-    aws: Optional[AwsSecretsManagerConfigInput] = None
-    azure: Optional[AzureKeyVaultConfigInput] = None
-    gcp: Optional[GcpSecretManagerConfigInput] = None

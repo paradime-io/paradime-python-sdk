@@ -29,12 +29,7 @@ from paradime.apis.admin.git.types import (
     GitRepository,
     GitRepositoryState,
 )
-from paradime.apis.admin.integrations.types import (
-    AzureKeyVaultSettings,
-    DatadogSettings,
-    FivetranSettings,
-    GcpSecretManagerSettings,
-)
+from paradime.apis.admin.integrations.types import DatadogSettings, FivetranSettings
 from paradime.apis.admin.jobs.types import AdminJobKind, AdminJobStatus
 from paradime.apis.admin.notifications.types import SlackInstallation
 from paradime.apis.admin.types import UNSET
@@ -916,8 +911,6 @@ class TestDevelopmentAndCostConnections:
             {"hasApiKey": True, "hasApplicationKey": True},
             ["has_api_key", "has_application_key"],
         ),
-        (AzureKeyVaultSettings, {"hasClientSecret": True}, ["has_client_secret"]),
-        (GcpSecretManagerSettings, {"hasServiceAccountJson": True}, ["has_service_account_json"]),
         (
             SlackInstallation,
             {"status": "CONNECTED", "isReconnectRequired": True},
