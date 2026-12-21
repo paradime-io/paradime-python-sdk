@@ -18,16 +18,22 @@ class SetEnvironmentVariablesMode(OpenEnum):
 
 
 class EnvironmentVariableKind(OpenEnum):
+    """
+    UNCLASSIFIED is read-only: a variable that existed before kinds has it until its kind is
+    chosen, or until the end of 31 January 2027 (UTC), when it becomes a secret.
+    """
+
     CONFIG = "CONFIG"
     SECRET = "SECRET"
+    UNCLASSIFIED = "UNCLASSIFIED"
     UNKNOWN = "UNKNOWN"
 
 
 class EnvironmentVariable(AdminModel):
     """
-    A variable of one scope. `value` is set for a config only; a secret's value is never
-    returned. `secret_name` is set for a secret whose value is a `paradime://secrets/<name>`
-    reference.
+    A variable of one scope. `value` is set for a config only; the value of a secret or of
+    an unclassified variable is never returned here. `secret_name` is set for a secret whose
+    value is a `paradime://secrets/<name>` reference.
     """
 
     name: str

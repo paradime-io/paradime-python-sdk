@@ -45,6 +45,8 @@ def env_vars() -> None:
     Manage environment variables of a workspace or one of its environments.
 
     A variable is a config, whose value is listed, or a secret, whose value is write-only.
+    A variable that existed before kinds is unclassified until set-kind chooses its kind,
+    or until the end of 31 January 2027 (UTC), when it becomes a secret.
     Values are read only from stdin or a file, never from the command line.
     """
     pass
@@ -59,7 +61,8 @@ def list_variables(
     environment_slug: Optional[str], workspace_uid: Optional[str], as_json: bool
 ) -> None:
     """
-    List the variables. A config's value is shown; a secret's never is.
+    List the variables. A config's value is shown; the value of a secret or of an
+    unclassified variable is not.
     """
     common.print_models(
         common.get_admin().environment_variables.list(
@@ -92,8 +95,8 @@ def list_variables(
     type=KINDS,
     default=None,
     help="Make every variable of the input a CONFIG or a SECRET. Left out, a new variable is a "
-    "secret and an existing one keeps its kind. Change an existing variable's kind with "
-    "set-kind.",
+    "secret and an existing one keeps its kind. Choose or change an existing variable's kind "
+    "with set-kind.",
 )
 @environment_option
 @common.workspace_option
@@ -259,8 +262,8 @@ def rename(
     type=click.File("r"),
     default=None,
     help="A YAML or JSON file of new values, `-` for stdin: `workspace: VALUE` and "
-    "`environments: {SLUG: VALUE}`. Needed for a switch to CONFIG, with a value for the "
-    "workspace and for each environment that holds the variable.",
+    "`environments: {SLUG: VALUE}`. Needed for a switch from SECRET to CONFIG, with a value "
+    "for the workspace and for each environment that holds the variable.",
 )
 @common.workspace_option
 @common.json_option
@@ -276,6 +279,9 @@ def set_kind(
     Make a variable a config or a secret, in every scope that holds it.
 
     \b
+    An unclassified variable needs no values, for either kind:
+      paradime admin env-vars set-kind DBT_TARGET CONFIG
+    As a secret, its values can't be read again.
     A secret becomes a config only with its values entered again:
       paradime admin env-vars set-kind DBT_TARGET CONFIG --values values.yml
     A config becomes a secret with nothing else:
@@ -323,8 +329,9 @@ def _scope_values(source: Optional[TextIO]) -> Tuple[Optional[str], Optional[Dic
 @common.handle_admin_errors
 def reveal(name: str, environment_slug: Optional[str], workspace_uid: Optional[str]) -> None:
     """
-    Print a config's value. A secret's value is write-only, so this fails for a secret;
-    `list` shows a config's value. Needs the env_vars:reveal capability, and is audited.
+    Print the value of a config or of an unclassified variable. A secret's value is
+    write-only, so this fails for a secret; `list` shows a config's value. Removed on
+    2027-06-30. Needs the env_vars:reveal capability, and is audited.
     """
     value = common.get_admin().environment_variables.reveal(
         name, environment_slug=environment_slug, workspace_uid=workspace_uid

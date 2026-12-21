@@ -23,7 +23,6 @@ from paradime.apis.admin.types import (
     Page,
     check_page_size,
     iterate_pages,
-    known_member,
     parse_page,
     serialize_input,
 )
@@ -57,22 +56,32 @@ def _scope_fields(environment_slug: Optional[str]) -> Dict[str, Any]:
     return {"scope": scope, "environment_slug": environment_slug}
 
 
+def _settable_kind(kind: Union[EnvironmentVariableKind, str]) -> EnvironmentVariableKind:
+    member = EnvironmentVariableKind(kind.upper() if isinstance(kind, str) else kind)
+    if member not in (EnvironmentVariableKind.CONFIG, EnvironmentVariableKind.SECRET):
+        raise ValueError(
+            "kind must be CONFIG or SECRET. UNCLASSIFIED is only read, for a variable whose "
+            "kind is not chosen yet."
+        )
+    return member
+
+
 def _value_input(
     name: str, value: str, kind: Optional[Union[EnvironmentVariableKind, str, KindByName]]
 ) -> EnvironmentVariableValueInput:
     own_kind = kind.get(name) if isinstance(kind, Mapping) else kind
     if own_kind is None:
         return EnvironmentVariableValueInput(name=name, value=value)
-    return EnvironmentVariableValueInput(
-        name=name, value=value, kind=known_member(EnvironmentVariableKind, own_kind)
-    )
+    return EnvironmentVariableValueInput(name=name, value=value, kind=_settable_kind(own_kind))
 
 
 class AdminEnvironmentVariablesClient:
     """
     Environment variables of a workspace, or of one of its environments when
     `environment_slug` is given. A variable is a config or a secret, in every scope that holds
-    it: `list` returns a config's value, and a secret's value is write-only.
+    it: `list` returns a config's value, and a secret's value is write-only. A variable that
+    existed before kinds is UNCLASSIFIED until its kind is chosen with `set_kind`, or until
+    the end of 31 January 2027 (UTC), when it becomes a secret.
     """
 
     def __init__(self, transport: AdminTransport) -> None:
@@ -86,9 +95,9 @@ class AdminEnvironmentVariablesClient:
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[EnvironmentVariable]:
         """
-        Iterates over the variables, ordered by name. A config has its `value`; a secret's
-        value is never returned, and a secret that references a stored secret has that
-        secret's name in `secret_name`.
+        Iterates over the variables, ordered by name. A config has its `value`; the value of
+        a secret or of an unclassified variable is never returned, and a secret that
+        references a stored secret has that secret's name in `secret_name`.
 
         Args:
             environment_slug (str, optional): An environment's slug, for its variables. Leave it
@@ -165,7 +174,8 @@ class AdminEnvironmentVariablesClient:
             kind (EnvironmentVariableKind | Mapping[str, EnvironmentVariableKind], optional):
                 CONFIG or SECRET, for every variable sent or by name. Left out, a new variable
                 is a secret and an existing one keeps its kind. A kind that differs from an
-                existing variable's raises `AdminConflictException`: change it with `set_kind`.
+                existing variable's, or any kind for an unclassified variable, raises
+                `AdminConflictException`: choose or change the kind with `set_kind`.
             workspace_uid (str, optional): The workspace to change, for a company API key.
 
         Returns:
@@ -295,13 +305,15 @@ class AdminEnvironmentVariablesClient:
         Makes a variable a config or a secret, in every scope that holds it. Sending the kind
         it already has changes nothing.
 
-        A switch from SECRET to CONFIG needs a new value for the workspace and for each
+        An unclassified variable needs no values for either kind: as a config its stored
+        values become readable, and as a secret they become write-only for good. After that,
+        a switch from SECRET to CONFIG needs a new value for the workspace and for each
         environment that holds the variable, because a secret's stored value is never made
         readable. A switch from CONFIG to SECRET needs no values.
 
         Args:
             name (str): The variable's name.
-            kind (EnvironmentVariableKind): CONFIG or SECRET.
+            kind (EnvironmentVariableKind): CONFIG or SECRET. UNCLASSIFIED raises `ValueError`.
             workspace_value (str, optional): The new value of the workspace's own variable.
             environment_values (Mapping[str, str], optional): New values by environment slug.
             workspace_uid (str, optional): The workspace to change, for a company API key.
@@ -326,7 +338,7 @@ class AdminEnvironmentVariablesClient:
             )
         for slug, value in (environment_values or {}).items():
             values.append(EnvironmentVariableScopeValueInput(**_scope_fields(slug), value=value))
-        new_kind = known_member(EnvironmentVariableKind, kind)
+        new_kind = _settable_kind(kind)
         kind_input = (
             SetEnvironmentVariableKindInput(name=name, kind=new_kind, values=values)
             if values
@@ -345,9 +357,10 @@ class AdminEnvironmentVariablesClient:
         workspace_uid: Optional[str] = None,
     ) -> str:
         """
-        Deprecated: a secret's value is write-only, so this raises `AdminConflictException`
-        for a secret, and a config's value is in `list`. It still returns a config's value.
-        Needs the `env_vars:reveal` capability, and is audited.
+        Deprecated, for removal on 2027-06-30. Returns the value of a config or of an
+        unclassified variable. A secret's value is write-only, so this raises
+        `AdminConflictException` for a secret, and a config's value is in `list`. Needs the
+        `env_vars:reveal` capability, and is audited.
 
         Args:
             name (str): The variable's name.
@@ -369,7 +382,8 @@ class AdminEnvironmentVariablesClient:
 
         reveal_input = RevealEnvironmentVariableInput(**_scope_fields(environment_slug), name=name)
         warnings.warn(
-            "`environment_variables.reveal` is deprecated: a secret's value is write-only, "
+            "`environment_variables.reveal` is deprecated and will be removed on 2027-06-30: "
+            "it reads only an unclassified variable or a config, a secret's value is write-only, "
             "and a config's value is in `environment_variables.list`.",
             DeprecationWarning,
             stacklevel=2,

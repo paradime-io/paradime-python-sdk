@@ -212,12 +212,13 @@ class TestEnvironmentVariables:
             {"name": "A", "isSet": True, "kind": "CONFIG", "value": "prod", "secretName": None},
             {"name": "B", "isSet": True, "kind": "SECRET", "value": None, "secretName": "db"},
             {"name": "C", "isSet": True, "kind": "LATER"},
+            {"name": "D", "isSet": True, "kind": "UNCLASSIFIED", "value": None},
         ]
         admin, transport = _admin(
             {"workspace": {"environmentVariables": _connection(rows, None, False)}}
         )
 
-        config, secret, later = admin.environment_variables.list()
+        config, secret, later, unclassified = admin.environment_variables.list()
 
         assert (config.kind, config.value) == (EnvironmentVariableKind.CONFIG, "prod")
         assert (secret.kind, secret.value, secret.secret_name) == (
@@ -226,6 +227,10 @@ class TestEnvironmentVariables:
             "db",
         )
         assert later.kind == EnvironmentVariableKind.UNKNOWN
+        assert (unclassified.kind, unclassified.value) == (
+            EnvironmentVariableKind.UNCLASSIFIED,
+            None,
+        )
         assert "kind\n" in transport.calls[0].query
         assert "secretName\n" in transport.calls[0].query
 
@@ -246,7 +251,13 @@ class TestEnvironmentVariables:
         ]
 
     @pytest.mark.parametrize(
-        "kind, message", [({"Z": "CONFIG"}, "not sent: Z"), ("PUBLIC", "CONFIG, SECRET")]
+        "kind, message",
+        [
+            ({"Z": "CONFIG"}, "not sent: Z"),
+            ("PUBLIC", "must be CONFIG or SECRET"),
+            ("UNCLASSIFIED", "must be CONFIG or SECRET"),
+            ({"A": EnvironmentVariableKind.UNCLASSIFIED}, "must be CONFIG or SECRET"),
+        ],
     )
     def test_set_refuses_a_kind_it_cannot_send(self, kind: Any, message: str) -> None:
         admin, transport = _admin()
@@ -286,6 +297,14 @@ class TestEnvironmentVariables:
         }
         assert transport.calls[1].variables == {"input": {"name": "A", "kind": "SECRET"}}
 
+    def test_set_kind_refuses_unclassified_before_any_request(self) -> None:
+        admin, transport = _admin()
+
+        with pytest.raises(ValueError, match="must be CONFIG or SECRET"):
+            admin.environment_variables.set_kind("A", "unclassified")
+
+        assert transport.calls == []
+
     def test_a_secrets_value_stays_out_of_repr_and_a_configs_shows(self) -> None:
         assert "s3cret" not in repr(EnvironmentVariableValueInput(name="A", value="s3cret"))
         assert "value='prod'" in repr(
@@ -305,7 +324,7 @@ class TestEnvironmentVariables:
 
         assert admin.environment_variables.delete(["A", "Z"]) == ["A"]
         assert admin.environment_variables.rename("B", "C").name == "C"
-        with pytest.warns(DeprecationWarning, match="write-only"):
+        with pytest.warns(DeprecationWarning, match="removed on 2027-06-30"):
             assert admin.environment_variables.reveal("C", workspace_uid="w2") == "v"
         assert transport.calls[0].variables == {
             "input": {"scope": "WORKSPACE", "names": ["A", "Z"]}

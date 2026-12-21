@@ -141,8 +141,14 @@ that holds it. `environment_variables.list` returns a config's `value`; a secret
 write-only, and a secret that references a stored secret has its name in `secret_name`. A new
 variable is a secret unless `set` is given `kind`, and `set_kind` changes an existing
 variable's kind. A switch from secret to config needs the values entered again, because a
-stored secret is never made readable. `reveal` is deprecated: it raises
-`AdminConflictException` for a secret.
+stored secret is never made readable.
+
+A variable that existed before kinds has the kind `UNCLASSIFIED` until the end of 31 January
+2027 (UTC). Its value is not in `list`, and `reveal` still reads it. `set_kind` chooses its
+kind once, with no values: as a config its stored values become readable, and as a secret
+they can't be read again. A variable still unclassified after that date becomes a secret.
+`reveal` is deprecated, for removal on 2027-06-30: it reads a config or an unclassified
+variable, and raises `AdminConflictException` for a secret.
 
 ```python
 from paradime.apis.admin.environment_variables.types import EnvironmentVariableKind

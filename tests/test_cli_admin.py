@@ -264,6 +264,15 @@ def test_list_shows_a_configs_value_and_a_secrets_reference(fake_admin: FakeAdmi
     ]
 
 
+def test_unclassified_is_not_a_kind_the_cli_sets(fake_admin: FakeAdmin) -> None:
+    set_kind = _run("env-vars", "set-kind", "DBT_TARGET", "UNCLASSIFIED")
+    set_value = _run("env-vars", "set", "--kind", "unclassified", input="A=1\n")
+
+    assert (set_kind.exit_code, set_value.exit_code) == (2, 2)
+    assert fake_admin.environment_variables.set_kind_calls == []
+    assert fake_admin.environment_variables.set_calls == []
+
+
 def test_set_sends_the_kind_for_every_variable(fake_admin: FakeAdmin) -> None:
     result = _run("env-vars", "set", "--kind", "config", input="A=1\nB=2\n")
 
