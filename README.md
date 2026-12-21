@@ -136,6 +136,33 @@ API (`create_schedule`, `update_schedule`, `list_schedules`, `delete_schedule`);
 stay in the repository and deploy with `deploy_schedules`. `update_schedule` replaces every
 setting except `suspended`, `continue_on_error` and `env_vars`, so send the whole schedule.
 
+An environment variable is a config or a secret, in the workspace and in every environment
+that holds it. `environment_variables.list` returns a config's `value`; a secret's value is
+write-only, and a secret that references a stored secret has its name in `secret_name`. A new
+variable is a secret unless `set` is given `kind`, and `set_kind` changes an existing
+variable's kind. A switch from secret to config needs the values entered again, because a
+stored secret is never made readable.
+
+A variable that existed before kinds has the kind `UNCLASSIFIED` until the end of 31 January
+2027 (UTC). Its value is not in `list`, and `reveal` still reads it. `set_kind` chooses its
+kind once, with no values: as a config its stored values become readable, and as a secret
+they can't be read again. A variable still unclassified after that date becomes a secret.
+`reveal` is deprecated, for removal on 2027-06-30: it reads a config or an unclassified
+variable, and raises `AdminConflictException` for a secret.
+
+```python
+from paradime.apis.admin.environment_variables.types import EnvironmentVariableKind
+
+paradime.admin.environment_variables.set({"DBT_TARGET": "prod"}, kind=EnvironmentVariableKind.CONFIG)
+paradime.admin.environment_variables.set_kind(
+    "DBT_SCHEMA",
+    EnvironmentVariableKind.CONFIG,
+    workspace_value="analytics",
+    environment_values={"production": "analytics_prod"},
+)
+paradime.admin.environment_variables.set_kind("DBT_TOKEN", EnvironmentVariableKind.SECRET)
+```
+
 Async operations return an `AdminJob`. `admin.jobs.wait` polls it until it finishes and returns
 it with a typed `result` for its `kind`: a `DeployBoltSchedulesResult` holds the first page of
 the schedules a deploy read, with why each failed when it did (`admin.jobs.deployed_schedules`
@@ -149,6 +176,8 @@ the command line:
 
 ```bash
 printf '%s' "$DBT_TOKEN" | paradime admin env-vars set DBT_TOKEN --environment production
+printf '%s' prod | paradime admin env-vars set DBT_TARGET --kind config --environment production
+paradime admin env-vars set-kind DBT_SCHEMA CONFIG --values values.yml
 paradime admin connections create --scope SCHEDULER --environment production --config snowflake.yml \
   --name Snowflake --target prod --threads 8
 paradime admin connections update --scope SCHEDULER --environment production --config snowflake.yml
