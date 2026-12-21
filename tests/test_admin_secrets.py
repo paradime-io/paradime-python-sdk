@@ -13,9 +13,11 @@ from paradime.apis.admin.secrets.types import (
     AzureSecretManagerSettingsInput,
     GcpSecretManagerSettings,
     GcpSecretManagerSettingsInput,
+    Secret,
     SecretEnvironment,
     SecretEnvironmentKind,
     SecretManagerCloud,
+    SecretManagerConnection,
     SecretManagerConnectionSettingsInput,
     SecretManagerConnectionStatus,
     SecretStore,
@@ -64,6 +66,9 @@ SECRET: Dict[str, Any] = {
     "usageCount": 2,
     "lastTestedAt": "2026-12-20T10:00:00+00:00",
     "lastTestError": None,
+    "lastResolvedAt": "2026-12-21T08:00:00+00:00",
+    "lastResolveFailedAt": "2026-12-20T07:00:00+00:00",
+    "lastResolveError": "Secret 'db_password' is not allowed in this environment (Turbo CI).",
     "updatedAt": "2026-12-19T09:00:00+00:00",
 }
 USAGE = {"kind": "CONNECTION", "key": "nightly", "detail": "Warehouse"}
@@ -394,3 +399,23 @@ class TestSecrets:
         [secret] = list(admin.secrets.list())
 
         assert secret.store == SecretStore.UNKNOWN
+
+
+def test_a_secret_and_a_connection_say_when_they_were_last_used() -> None:
+    secret = Secret.parse_obj(SECRET)
+    connection = SecretManagerConnection.parse_obj(
+        {
+            "uid": "smc_1",
+            "name": "AWS prod",
+            "cloud": "AWS",
+            "lastResolvedAt": "2026-12-21T08:00:00+00:00",
+            "lastResolveFailedAt": None,
+            "lastResolveError": None,
+        }
+    )
+
+    assert secret.last_resolved_at is not None and secret.last_resolve_failed_at is not None
+    assert "not allowed" in (secret.last_resolve_error or "")
+    assert secret.last_resolved_at > secret.last_resolve_failed_at
+    assert connection.last_resolved_at == secret.last_resolved_at
+    assert connection.last_resolve_error is None
