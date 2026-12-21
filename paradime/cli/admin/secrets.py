@@ -7,6 +7,8 @@ from paradime.apis.admin.secrets.types import (
     AwsSecretManagerSettingsInput,
     AzureSecretManagerSettingsInput,
     GcpSecretManagerSettingsInput,
+    SecretEnvironment,
+    SecretEnvironmentKind,
     SecretManagerCloud,
     SecretStore,
 )
@@ -32,6 +34,15 @@ SETTINGS_INPUTS: Dict[SecretManagerCloud, Type[AdminInputModel]] = {
     SecretManagerCloud.GCP: GcpSecretManagerSettingsInput,
     SecretManagerCloud.AZURE: AzureSecretManagerSettingsInput,
 }
+ENVIRONMENT_KINDS = {
+    kind.value.lower(): kind
+    for kind in SecretEnvironmentKind
+    if kind != SecretEnvironmentKind.UNKNOWN
+}
+ENVIRONMENT_HELP = (
+    "Where the secret may be used: bolt:<slug>, agent:<slug>, turbo-ci, development or radar. "
+    "Repeat it for more than one."
+)
 CONNECTION_COLUMNS = ["Uid", "Name", "Cloud", "Status", "Secrets", "Last error"]
 CONNECTION_FIELDS = ["uid", "name", "cloud", "status", "secret_count", "last_error"]
 
@@ -78,7 +89,9 @@ def get(name: str, workspace_uid: Optional[str], as_json: bool) -> None:
         console.json_out(common.to_json(secret))
         return
     for field, value in secret:
-        if field != "usages":
+        if field == "environments":
+            console.kv(field, ", ".join(_shown_environment(e) for e in value or []))
+        elif field != "usages":
             console.kv(field, common.show(value))
     common.print_models(
         secret.usages or [],
@@ -99,9 +112,10 @@ def get(name: str, workspace_uid: Optional[str], as_json: bool) -> None:
 @click.option("--json-key", default=None, help="The key to take from a JSON value.")
 @click.option("--description", default=None, help="What the secret is for.")
 @click.option(
-    "--usable-by-members",
-    is_flag=True,
-    help="Let members reference it in their own variables and connections.",
+    "--environment",
+    "environments",
+    multiple=True,
+    help=ENVIRONMENT_HELP + " Without one, the secret is usable nowhere.",
 )
 @common.workspace_option
 @common.json_option
@@ -113,7 +127,7 @@ def create(
     locator: str,
     json_key: Optional[str],
     description: Optional[str],
-    usable_by_members: bool,
+    environments: Tuple[str, ...],
     workspace_uid: Optional[str],
     as_json: bool,
 ) -> None:
@@ -127,7 +141,7 @@ def create(
         locator,
         json_key=json_key,
         description=description,
-        usable_by_members=usable_by_members,
+        environments=[_environment(value) for value in environments] or None,
         workspace_uid=workspace_uid,
     )
     common.print_model(secret, as_json=as_json)
@@ -143,9 +157,15 @@ def create(
 @click.option("--json-key", default=None, help="The key to take from a JSON value; '' clears it.")
 @click.option("--description", default=None, help="What the secret is for; '' clears it.")
 @click.option(
-    "--usable-by-members/--not-usable-by-members",
-    default=None,
-    help="Whether members may reference it in their own variables and connections.",
+    "--environment",
+    "environments",
+    multiple=True,
+    help=ENVIRONMENT_HELP + " The ones given replace the stored list.",
+)
+@click.option(
+    "--no-environments",
+    is_flag=True,
+    help="Make the secret usable nowhere.",
 )
 @common.workspace_option
 @common.json_option
@@ -157,13 +177,16 @@ def update(
     locator: Optional[str],
     json_key: Optional[str],
     description: Optional[str],
-    usable_by_members: Optional[bool],
+    environments: Tuple[str, ...],
+    no_environments: bool,
     workspace_uid: Optional[str],
     as_json: bool,
 ) -> None:
     """
     Change a secret. Settings left out keep their value.
     """
+    if environments and no_environments:
+        raise click.UsageError("Give --environment or --no-environments, not both.")
     secret = common.get_admin().secrets.update(
         name,
         store=SecretStore(store.upper()) if store is not None else UNSET,
@@ -171,7 +194,11 @@ def update(
         locator=_given(locator),
         json_key=_given(json_key),
         description=_given(description),
-        usable_by_members=_given(usable_by_members),
+        environments=(
+            [_environment(value) for value in environments]
+            if environments or no_environments
+            else UNSET
+        ),
         workspace_uid=workspace_uid,
     )
     common.print_model(secret, as_json=as_json)
@@ -179,6 +206,31 @@ def update(
 
 def _given(value: Any) -> Any:
     return value if value is not None else UNSET
+
+
+def _shown_environment(environment: SecretEnvironment) -> str:
+    kind = environment.kind.value.lower().replace("_", "-")
+    return f"{kind}:{environment.slug}" if environment.slug else kind
+
+
+def _environment(value: str) -> SecretEnvironment:
+    """
+    Reads `--environment`: a kind, and for bolt and agent `:` and the environment's slug.
+    """
+    kind_name, _, slug = value.partition(":")
+    kind = ENVIRONMENT_KINDS.get(kind_name.strip().lower().replace("-", "_"))
+    if kind is None:
+        raise click.BadParameter(
+            f"{value!r} is not an environment. " + ENVIRONMENT_HELP, param_hint="--environment"
+        )
+    needs_slug = kind in (SecretEnvironmentKind.BOLT, SecretEnvironmentKind.AGENT)
+    if needs_slug != bool(slug.strip()):
+        raise click.BadParameter(
+            f"{value!r}: bolt and agent take a slug, the other kinds take none. "
+            + ENVIRONMENT_HELP,
+            param_hint="--environment",
+        )
+    return SecretEnvironment(kind=kind, slug=slug.strip() or None)
 
 
 @secrets.command()

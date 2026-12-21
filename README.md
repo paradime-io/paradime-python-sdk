@@ -165,6 +165,8 @@ federation, so no credential is sent. No method reads or returns a secret's valu
 ```python
 from paradime.apis.admin.secrets.types import (
     AwsSecretManagerSettingsInput,
+    SecretEnvironment,
+    SecretEnvironmentKind,
     SecretManagerCloud,
     SecretStore,
 )
@@ -181,9 +183,17 @@ paradime.admin.secrets.test_connection(connection.uid, locator="prod/warehouse")
 secret = paradime.admin.secrets.create(
     "warehouse_password", SecretStore.AWS_SECRETS_MANAGER, connection.uid, "prod/warehouse",
     json_key="password",
+    environments=[SecretEnvironment(kind=SecretEnvironmentKind.BOLT, slug="production")],
 )
 paradime.admin.environment_variables.set({"DBT_PASSWORD": secret.reference})
 ```
+
+A secret is usable only in its `environments`: Bolt and agent environments by slug, `TURBO_CI`
+(every Bolt schedule with Turbo CI on), `DEVELOPMENT` (the Code IDE, members' own variables and
+connections, Paradime ADE) and `RADAR`. A secret created without any is usable nowhere, and
+`update(name, environments=[...])` replaces the whole list. A reference is refused where its
+secret is not allowed, except in a workspace-level variable, which resolves only in the
+environments that allow the secret.
 
 `test_connection` and `secrets.test` raise `AdminConnectionTestFailedException` when the test
 fails. `secrets.get(name)` also reads every place that references the secret, in `usages`. The

@@ -1,4 +1,4 @@
-from typing import Any, Dict, Iterator, List, Optional, Type, Union
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Type, Union
 
 from paradime.apis.admin.secrets.types import (
     SECRET_DETAIL_FIELDS,
@@ -13,6 +13,8 @@ from paradime.apis.admin.secrets.types import (
     CreateSecretManagerConnectionInput,
     GcpSecretManagerSettingsInput,
     Secret,
+    SecretEnvironment,
+    SecretEnvironmentInput,
     SecretManagerCloud,
     SecretManagerConnection,
     SecretManagerConnectionSettingsInput,
@@ -466,7 +468,7 @@ class AdminSecretsClient:
         *,
         json_key: Optional[str] = None,
         description: Optional[str] = None,
-        usable_by_members: bool = False,
+        environments: Optional[Sequence[SecretEnvironment]] = None,
         workspace_uid: Optional[str] = None,
     ) -> Secret:
         """
@@ -484,8 +486,8 @@ class AdminSecretsClient:
                 Azure Key Vault.
             json_key (str, optional): The key to take when the stored value is a JSON object.
             description (str, optional): What the secret is for.
-            usable_by_members (bool): Whether members may reference it in their own
-                environment variables and connections.
+            environments (Sequence[SecretEnvironment], optional): Where the secret may be
+                used. Left out, it is usable nowhere until `update` allows it somewhere.
             workspace_uid (str, optional): The workspace to change, for a company API key.
 
         Returns:
@@ -501,8 +503,11 @@ class AdminSecretsClient:
             store=store,
             connection_uid=connection_uid,
             locator=locator,
-            usable_by_members=usable_by_members,
-            **given(json_key=json_key or UNSET, description=description or UNSET),
+            **given(
+                json_key=json_key or UNSET,
+                description=description or UNSET,
+                environments=_environment_inputs(UNSET if environments is None else environments),
+            ),
         )
         return self._mutate_secret("createSecret", "CreateSecretInput", secret_input, workspace_uid)
 
@@ -515,7 +520,7 @@ class AdminSecretsClient:
         locator: Settable[str] = UNSET,
         json_key: Settable[str] = UNSET,
         description: Settable[str] = UNSET,
-        usable_by_members: Settable[bool] = UNSET,
+        environments: Settable[Sequence[SecretEnvironment]] = UNSET,
         workspace_uid: Optional[str] = None,
     ) -> Secret:
         """
@@ -530,8 +535,9 @@ class AdminSecretsClient:
             locator (str, optional): Where the value is in the store.
             json_key (str, optional): The key to take when the stored value is a JSON object.
             description (str, optional): What the secret is for.
-            usable_by_members (bool, optional): Whether members may reference it in their own
-                environment variables and connections.
+            environments (Sequence[SecretEnvironment], optional): Where the secret may be
+                used: the whole list, replacing the stored one. An empty list makes it usable
+                nowhere.
             workspace_uid (str, optional): The workspace to change, for a company API key.
 
         Returns:
@@ -550,7 +556,7 @@ class AdminSecretsClient:
                 locator=locator,
                 json_key=json_key,
                 description=description,
-                usable_by_members=usable_by_members,
+                environments=_environment_inputs(UNSET if environments is None else environments),
             ),
         )
         return self._mutate_secret("updateSecret", "UpdateSecretInput", secret_input, workspace_uid)
@@ -637,3 +643,12 @@ class AdminSecretsClient:
             query, {"input": serialize_input(secret_input)}, workspace_uid=workspace_uid
         )
         return Secret.parse_obj(response[mutation]["secret"])
+
+
+def _environment_inputs(environments: Any) -> Any:
+    if environments is UNSET:
+        return UNSET
+    return [
+        SecretEnvironmentInput(kind=environment.kind, **given(slug=environment.slug or UNSET))
+        for environment in environments
+    ]
