@@ -10,7 +10,12 @@ from paradime.apis.admin.connections.types import (
     WarehouseConnectionTestResult,
     WarehouseType,
 )
-from paradime.apis.admin.environment_variables.types import SetEnvironmentVariablesResult
+from paradime.apis.admin.environment_variables.types import (
+    EnvironmentVariable,
+    EnvironmentVariableKind,
+    EnvironmentVariableKindResult,
+    SetEnvironmentVariablesResult,
+)
 from paradime.apis.admin.exception import (
     AdminConflictException,
     AdminNotFoundException,
@@ -24,6 +29,7 @@ class FakeEnvironmentVariables:
     def __init__(self, error: Optional[Exception] = None) -> None:
         self.error = error
         self.set_calls: List[Dict[str, Any]] = []
+        self.set_kind_calls: List[Dict[str, Any]] = []
         self.revealed: List[str] = []
 
     def set(self, variables: Dict[str, str], **kwargs: Any) -> SetEnvironmentVariablesResult:
@@ -31,6 +37,16 @@ class FakeEnvironmentVariables:
             raise self.error
         self.set_calls.append({"variables": dict(variables), **kwargs})
         return SetEnvironmentVariablesResult(changed_names=sorted(variables), total_count=9)
+
+    def list(self, **kwargs: Any) -> List[EnvironmentVariable]:
+        return [
+            EnvironmentVariable(name="DBT_TARGET", is_set=True, kind="CONFIG", value="prod"),
+            EnvironmentVariable(name="DBT_PASSWORD", is_set=True, kind="SECRET", secret_name="db"),
+        ]
+
+    def set_kind(self, name: str, kind: Any, **kwargs: Any) -> EnvironmentVariableKindResult:
+        self.set_kind_calls.append({"name": name, "kind": kind, **kwargs})
+        return EnvironmentVariableKindResult(name=name, kind=kind)
 
     def reveal(self, name: str, **kwargs: Any) -> str:
         self.revealed.append(name)
@@ -229,11 +245,78 @@ def test_set_refuses_an_interactive_stdin(
     assert "Pipe the value on stdin or pass --file" in result.output
 
 
-def test_reveal_prints_the_value(fake_admin: FakeAdmin) -> None:
+def test_reveal_prints_the_value_and_says_it_is_deprecated(fake_admin: FakeAdmin) -> None:
     result = _run("env-vars", "reveal", "API_TOKEN")
 
     assert result.exit_code == 0
-    assert result.output == "s3cret value\n"
+    assert result.output.endswith("s3cret value\n")
+    assert "deprecated" in result.output
+
+
+def test_list_shows_a_configs_value_and_a_secrets_reference(fake_admin: FakeAdmin) -> None:
+    result = _run("env-vars", "list", "--json")
+
+    assert result.exit_code == 0
+    rows = json.loads(result.output)
+    assert [(row["name"], row["kind"], row["value"], row["secretName"]) for row in rows] == [
+        ("DBT_TARGET", "CONFIG", "prod", None),
+        ("DBT_PASSWORD", "SECRET", None, "db"),
+    ]
+
+
+def test_set_sends_the_kind_for_every_variable(fake_admin: FakeAdmin) -> None:
+    result = _run("env-vars", "set", "--kind", "config", input="A=1\nB=2\n")
+
+    assert result.exit_code == 0
+    call = fake_admin.environment_variables.set_calls[0]
+    assert call["variables"] == {"A": "1", "B": "2"}
+    assert call["kind"] == EnvironmentVariableKind.CONFIG
+
+
+def test_set_kind_reads_each_scopes_value_from_the_values_file(
+    fake_admin: FakeAdmin, tmp_path: Any
+) -> None:
+    values = tmp_path / "values.yml"
+    values.write_text("workspace: dev\nenvironments:\n  production: prod\n")
+
+    to_config = _run("env-vars", "set-kind", "DBT_TARGET", "config", "--values", str(values))
+    to_secret = _run("env-vars", "set-kind", "DBT_TARGET", "SECRET", "--workspace", "w2")
+
+    assert (to_config.exit_code, to_secret.exit_code) == (0, 0)
+    assert fake_admin.environment_variables.set_kind_calls == [
+        {
+            "name": "DBT_TARGET",
+            "kind": EnvironmentVariableKind.CONFIG,
+            "workspace_value": "dev",
+            "environment_values": {"production": "prod"},
+            "workspace_uid": None,
+        },
+        {
+            "name": "DBT_TARGET",
+            "kind": EnvironmentVariableKind.SECRET,
+            "workspace_value": None,
+            "environment_values": None,
+            "workspace_uid": "w2",
+        },
+    ]
+
+
+@pytest.mark.parametrize(
+    "content, message",
+    [
+        ("production: prod\n", "--values must hold"),
+        ("workspace: 1\n", "every value must be text"),
+        ("workspace: [\n", "--values is not valid YAML or JSON"),
+    ],
+)
+def test_set_kind_refuses_a_values_file_it_cannot_read(
+    fake_admin: FakeAdmin, content: str, message: str
+) -> None:
+    result = _run("env-vars", "set-kind", "DBT_TARGET", "CONFIG", "--values", "-", input=content)
+
+    assert result.exit_code == 2
+    assert message in result.output
+    assert fake_admin.environment_variables.set_kind_calls == []
 
 
 def test_an_admin_error_exits_non_zero_with_its_code_and_field(

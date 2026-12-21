@@ -1,7 +1,8 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from paradime.apis.admin.types import AdminInputModel, AdminModel, OpenEnum
+from paradime.tools.pydantic import BaseModel
 
 
 class EnvironmentVariableScope(OpenEnum):
@@ -16,10 +17,34 @@ class SetEnvironmentVariablesMode(OpenEnum):
     UNKNOWN = "UNKNOWN"
 
 
+class EnvironmentVariableKind(OpenEnum):
+    CONFIG = "CONFIG"
+    SECRET = "SECRET"
+    UNKNOWN = "UNKNOWN"
+
+
 class EnvironmentVariable(AdminModel):
+    """
+    A variable of one scope. `value` is set for a config only; a secret's value is never
+    returned. `secret_name` is set for a secret whose value is a `paradime://secrets/<name>`
+    reference.
+    """
+
     name: str
     is_set: bool
     updated_at: Optional[datetime] = None
+    kind: EnvironmentVariableKind
+    value: Optional[str] = None
+    secret_name: Optional[str] = None
+
+    # Only a config carries a value, and a config's value is not a secret.
+    def __repr_args__(self) -> Any:
+        return BaseModel.__repr_args__(self)
+
+
+class EnvironmentVariableKindResult(AdminModel):
+    name: str
+    kind: EnvironmentVariableKind
 
 
 class SetEnvironmentVariablesResult(AdminModel):
@@ -30,6 +55,7 @@ class SetEnvironmentVariablesResult(AdminModel):
 class EnvironmentVariableValueInput(AdminInputModel):
     name: str
     value: str
+    kind: Optional[EnvironmentVariableKind] = None
 
 
 class SetEnvironmentVariablesInput(AdminInputModel):
@@ -56,3 +82,15 @@ class RevealEnvironmentVariableInput(AdminInputModel):
     scope: EnvironmentVariableScope
     environment_slug: Optional[str] = None
     name: str
+
+
+class EnvironmentVariableScopeValueInput(AdminInputModel):
+    scope: EnvironmentVariableScope
+    environment_slug: Optional[str] = None
+    value: str
+
+
+class SetEnvironmentVariableKindInput(AdminInputModel):
+    name: str
+    kind: EnvironmentVariableKind
+    values: Optional[List[EnvironmentVariableScopeValueInput]] = None

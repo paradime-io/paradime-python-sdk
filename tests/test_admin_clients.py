@@ -20,6 +20,11 @@ from paradime.apis.admin.connections.types import (
     WarehouseAdapterInput,
     WarehouseType,
 )
+from paradime.apis.admin.environment_variables.types import (
+    EnvironmentVariable,
+    EnvironmentVariableKind,
+    EnvironmentVariableValueInput,
+)
 from paradime.apis.admin.environments.types import EnvironmentType
 from paradime.apis.admin.exception import AdminConflictException, AdminNotFoundException, ErrorCode
 from paradime.apis.admin.git.types import (
@@ -166,7 +171,9 @@ class TestEnvironmentVariables:
             {
                 "workspace": {
                     "environmentVariables": _connection(
-                        [{"name": "A", "isSet": True, "updatedAt": None}], None, False
+                        [{"name": "A", "isSet": True, "updatedAt": None, "kind": "SECRET"}],
+                        None,
+                        False,
                     )
                 }
             }
@@ -200,21 +207,106 @@ class TestEnvironmentVariables:
         }
         assert result.changed_names == ["A"] and result.total_count == 4
 
-    def test_values_stay_out_of_repr(self) -> None:
-        from paradime.apis.admin.environment_variables.types import EnvironmentVariableValueInput
+    def test_list_reads_a_configs_value_and_a_secrets_reference(self) -> None:
+        rows = [
+            {"name": "A", "isSet": True, "kind": "CONFIG", "value": "prod", "secretName": None},
+            {"name": "B", "isSet": True, "kind": "SECRET", "value": None, "secretName": "db"},
+            {"name": "C", "isSet": True, "kind": "LATER"},
+        ]
+        admin, transport = _admin(
+            {"workspace": {"environmentVariables": _connection(rows, None, False)}}
+        )
 
+        config, secret, later = admin.environment_variables.list()
+
+        assert (config.kind, config.value) == (EnvironmentVariableKind.CONFIG, "prod")
+        assert (secret.kind, secret.value, secret.secret_name) == (
+            EnvironmentVariableKind.SECRET,
+            None,
+            "db",
+        )
+        assert later.kind == EnvironmentVariableKind.UNKNOWN
+        assert "kind\n" in transport.calls[0].query
+        assert "secretName\n" in transport.calls[0].query
+
+    def test_set_sends_a_kind_for_every_variable_or_by_name(self) -> None:
+        answer = {"setEnvironmentVariables": {"changedNames": [], "variables": {"totalCount": 2}}}
+        admin, transport = _admin(answer, answer)
+
+        admin.environment_variables.set({"A": "1", "B": "2"}, kind=EnvironmentVariableKind.CONFIG)
+        admin.environment_variables.set({"A": "1", "B": "2"}, kind={"B": "secret"})
+
+        assert transport.calls[0].variables["input"]["variables"] == [
+            {"name": "A", "value": "1", "kind": "CONFIG"},
+            {"name": "B", "value": "2", "kind": "CONFIG"},
+        ]
+        assert transport.calls[1].variables["input"]["variables"] == [
+            {"name": "A", "value": "1"},
+            {"name": "B", "value": "2", "kind": "SECRET"},
+        ]
+
+    @pytest.mark.parametrize(
+        "kind, message", [({"Z": "CONFIG"}, "not sent: Z"), ("PUBLIC", "CONFIG, SECRET")]
+    )
+    def test_set_refuses_a_kind_it_cannot_send(self, kind: Any, message: str) -> None:
+        admin, transport = _admin()
+
+        with pytest.raises(ValueError, match=message):
+            admin.environment_variables.set({"A": "1"}, kind=kind)
+
+        assert transport.calls == []
+
+    def test_set_kind_sends_a_value_for_each_scope(self) -> None:
+        admin, transport = _admin(
+            {"setEnvironmentVariableKind": {"name": "A", "kind": "CONFIG"}},
+            {"setEnvironmentVariableKind": {"name": "A", "kind": "SECRET"}},
+        )
+
+        config = admin.environment_variables.set_kind(
+            "A",
+            EnvironmentVariableKind.CONFIG,
+            workspace_value="dev",
+            environment_values={"production": "prod"},
+            workspace_uid="w2",
+        )
+        secret = admin.environment_variables.set_kind("A", "SECRET")
+
+        assert (config.name, config.kind) == ("A", EnvironmentVariableKind.CONFIG)
+        assert secret.kind == EnvironmentVariableKind.SECRET
+        assert transport.calls[0].workspace_uid == "w2"
+        assert transport.calls[0].variables == {
+            "input": {
+                "name": "A",
+                "kind": "CONFIG",
+                "values": [
+                    {"scope": "WORKSPACE", "value": "dev"},
+                    {"scope": "ENVIRONMENT", "environmentSlug": "production", "value": "prod"},
+                ],
+            }
+        }
+        assert transport.calls[1].variables == {"input": {"name": "A", "kind": "SECRET"}}
+
+    def test_a_secrets_value_stays_out_of_repr_and_a_configs_shows(self) -> None:
         assert "s3cret" not in repr(EnvironmentVariableValueInput(name="A", value="s3cret"))
+        assert "value='prod'" in repr(
+            EnvironmentVariable(name="A", is_set=True, kind="CONFIG", value="prod")
+        )
 
     def test_delete_rename_and_reveal(self) -> None:
         admin, transport = _admin(
             {"deleteEnvironmentVariables": {"deletedNames": ["A"]}},
-            {"renameEnvironmentVariable": {"variable": {"name": "C", "isSet": True}}},
+            {
+                "renameEnvironmentVariable": {
+                    "variable": {"name": "C", "isSet": True, "kind": "CONFIG", "value": "v"}
+                }
+            },
             {"revealEnvironmentVariable": {"name": "C", "value": "v"}},
         )
 
         assert admin.environment_variables.delete(["A", "Z"]) == ["A"]
         assert admin.environment_variables.rename("B", "C").name == "C"
-        assert admin.environment_variables.reveal("C", workspace_uid="w2") == "v"
+        with pytest.warns(DeprecationWarning, match="write-only"):
+            assert admin.environment_variables.reveal("C", workspace_uid="w2") == "v"
         assert transport.calls[0].variables == {
             "input": {"scope": "WORKSPACE", "names": ["A", "Z"]}
         }
@@ -792,6 +884,9 @@ class TestUsage:
         lambda admin: admin.environment_variables.delete(["A"], environment_slug=""),
         lambda admin: admin.environment_variables.rename("A", "B", environment_slug=""),
         lambda admin: admin.environment_variables.reveal("A", environment_slug=""),
+        lambda admin: admin.environment_variables.set_kind(
+            "A", "CONFIG", environment_values={"": "1"}
+        ),
         lambda admin: next(admin.environment_variables.list(environment_slug="")),
     ],
 )

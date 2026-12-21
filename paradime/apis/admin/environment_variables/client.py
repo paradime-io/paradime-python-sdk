@@ -1,12 +1,17 @@
-from typing import Any, Dict, Iterator, List, Mapping, Optional
+import warnings
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Union
 
 from paradime.apis.admin.environment_variables.types import (
     DeleteEnvironmentVariablesInput,
     EnvironmentVariable,
+    EnvironmentVariableKind,
+    EnvironmentVariableKindResult,
     EnvironmentVariableScope,
+    EnvironmentVariableScopeValueInput,
     EnvironmentVariableValueInput,
     RenameEnvironmentVariableInput,
     RevealEnvironmentVariableInput,
+    SetEnvironmentVariableKindInput,
     SetEnvironmentVariablesInput,
     SetEnvironmentVariablesMode,
     SetEnvironmentVariablesResult,
@@ -18,6 +23,7 @@ from paradime.apis.admin.types import (
     Page,
     check_page_size,
     iterate_pages,
+    known_member,
     parse_page,
     serialize_input,
 )
@@ -26,7 +32,12 @@ ENVIRONMENT_VARIABLE_FIELDS = """
     name
     isSet
     updatedAt
+    kind
+    value
+    secretName
 """
+
+KindByName = Mapping[str, Union[EnvironmentVariableKind, str]]
 
 
 def _scope(environment_slug: Optional[str]) -> EnvironmentVariableScope:
@@ -46,10 +57,22 @@ def _scope_fields(environment_slug: Optional[str]) -> Dict[str, Any]:
     return {"scope": scope, "environment_slug": environment_slug}
 
 
+def _value_input(
+    name: str, value: str, kind: Optional[Union[EnvironmentVariableKind, str, KindByName]]
+) -> EnvironmentVariableValueInput:
+    own_kind = kind.get(name) if isinstance(kind, Mapping) else kind
+    if own_kind is None:
+        return EnvironmentVariableValueInput(name=name, value=value)
+    return EnvironmentVariableValueInput(
+        name=name, value=value, kind=known_member(EnvironmentVariableKind, own_kind)
+    )
+
+
 class AdminEnvironmentVariablesClient:
     """
     Environment variables of a workspace, or of one of its environments when
-    `environment_slug` is given. Values are write-only: only `reveal` reads one.
+    `environment_slug` is given. A variable is a config or a secret, in every scope that holds
+    it: `list` returns a config's value, and a secret's value is write-only.
     """
 
     def __init__(self, transport: AdminTransport) -> None:
@@ -63,7 +86,9 @@ class AdminEnvironmentVariablesClient:
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[EnvironmentVariable]:
         """
-        Iterates over the variables' names, ordered by name. Values are never returned.
+        Iterates over the variables, ordered by name. A config has its `value`; a secret's
+        value is never returned, and a secret that references a stored secret has that
+        secret's name in `secret_name`.
 
         Args:
             environment_slug (str, optional): An environment's slug, for its variables. Leave it
@@ -126,6 +151,7 @@ class AdminEnvironmentVariablesClient:
         *,
         environment_slug: Optional[str] = None,
         replace: bool = False,
+        kind: Optional[Union[EnvironmentVariableKind, str, KindByName]] = None,
         workspace_uid: Optional[str] = None,
     ) -> SetEnvironmentVariablesResult:
         """
@@ -136,6 +162,10 @@ class AdminEnvironmentVariablesClient:
                 variable with `delete`.
             environment_slug (str, optional): An environment's slug, to set its variables.
             replace (bool): Make these the scope's only variables, deleting the others.
+            kind (EnvironmentVariableKind | Mapping[str, EnvironmentVariableKind], optional):
+                CONFIG or SECRET, for every variable sent or by name. Left out, a new variable
+                is a secret and an existing one keeps its kind. A kind that differs from an
+                existing variable's raises `AdminConflictException`: change it with `set_kind`.
             workspace_uid (str, optional): The workspace to change, for a company API key.
 
         Returns:
@@ -154,12 +184,13 @@ class AdminEnvironmentVariablesClient:
             }
         """
 
+        if isinstance(kind, Mapping):
+            unknown = sorted(set(kind) - set(variables))
+            if unknown:
+                raise ValueError(f"kind names variables that are not sent: {', '.join(unknown)}.")
         variables_input = SetEnvironmentVariablesInput(
             **_scope_fields(environment_slug),
-            variables=[
-                EnvironmentVariableValueInput(name=name, value=value)
-                for name, value in variables.items()
-            ],
+            variables=[_value_input(name, value, kind) for name, value in variables.items()],
             mode=(
                 SetEnvironmentVariablesMode.REPLACE
                 if replace
@@ -251,6 +282,61 @@ class AdminEnvironmentVariablesClient:
         )
         return EnvironmentVariable.parse_obj(response["renameEnvironmentVariable"]["variable"])
 
+    def set_kind(
+        self,
+        name: str,
+        kind: Union[EnvironmentVariableKind, str],
+        *,
+        workspace_value: Optional[str] = None,
+        environment_values: Optional[Mapping[str, str]] = None,
+        workspace_uid: Optional[str] = None,
+    ) -> EnvironmentVariableKindResult:
+        """
+        Makes a variable a config or a secret, in every scope that holds it. Sending the kind
+        it already has changes nothing.
+
+        A switch from SECRET to CONFIG needs a new value for the workspace and for each
+        environment that holds the variable, because a secret's stored value is never made
+        readable. A switch from CONFIG to SECRET needs no values.
+
+        Args:
+            name (str): The variable's name.
+            kind (EnvironmentVariableKind): CONFIG or SECRET.
+            workspace_value (str, optional): The new value of the workspace's own variable.
+            environment_values (Mapping[str, str], optional): New values by environment slug.
+            workspace_uid (str, optional): The workspace to change, for a company API key.
+
+        Returns:
+            EnvironmentVariableKindResult: The variable's name and its kind now.
+        """
+
+        query = """
+            mutation adminSetEnvironmentVariableKind($input: SetEnvironmentVariableKindInput!) {
+                setEnvironmentVariableKind(input: $input) {
+                    name
+                    kind
+                }
+            }
+        """
+
+        values: List[EnvironmentVariableScopeValueInput] = []
+        if workspace_value is not None:
+            values.append(
+                EnvironmentVariableScopeValueInput(**_scope_fields(None), value=workspace_value)
+            )
+        for slug, value in (environment_values or {}).items():
+            values.append(EnvironmentVariableScopeValueInput(**_scope_fields(slug), value=value))
+        new_kind = known_member(EnvironmentVariableKind, kind)
+        kind_input = (
+            SetEnvironmentVariableKindInput(name=name, kind=new_kind, values=values)
+            if values
+            else SetEnvironmentVariableKindInput(name=name, kind=new_kind)
+        )
+        response = self.transport.execute(
+            query, {"input": serialize_input(kind_input)}, workspace_uid=workspace_uid
+        )
+        return EnvironmentVariableKindResult.parse_obj(response["setEnvironmentVariableKind"])
+
     def reveal(
         self,
         name: str,
@@ -259,7 +345,9 @@ class AdminEnvironmentVariablesClient:
         workspace_uid: Optional[str] = None,
     ) -> str:
         """
-        Reads a variable's value. Needs the `env_vars:reveal` capability, and is audited.
+        Deprecated: a secret's value is write-only, so this raises `AdminConflictException`
+        for a secret, and a config's value is in `list`. It still returns a config's value.
+        Needs the `env_vars:reveal` capability, and is audited.
 
         Args:
             name (str): The variable's name.
@@ -280,6 +368,12 @@ class AdminEnvironmentVariablesClient:
         """
 
         reveal_input = RevealEnvironmentVariableInput(**_scope_fields(environment_slug), name=name)
+        warnings.warn(
+            "`environment_variables.reveal` is deprecated: a secret's value is write-only, "
+            "and a config's value is in `environment_variables.list`.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         response = self.transport.execute(
             query, {"input": serialize_input(reveal_input)}, workspace_uid=workspace_uid
         )
