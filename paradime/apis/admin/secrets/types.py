@@ -11,6 +11,9 @@ SECRET_MANAGER_CONNECTION_FIELDS = """
     status
     lastValidatedAt
     lastError
+    lastResolvedAt
+    lastResolveFailedAt
+    lastResolveError
     secretCount
     settings {
         __typename
@@ -73,6 +76,9 @@ SECRET_DETAIL_FIELDS = """
     usageCount
     lastTestedAt
     lastTestError
+    lastResolvedAt
+    lastResolveFailedAt
+    lastResolveError
     updatedAt
 """
 
@@ -202,6 +208,9 @@ class SecretManagerConnection(AdminModel):
     settings: Optional[Any] = None
     last_validated_at: Optional[datetime] = None
     last_error: Optional[str] = None
+    last_resolved_at: Optional[datetime] = None
+    last_resolve_failed_at: Optional[datetime] = None
+    last_resolve_error: Optional[str] = None
     secret_count: Optional[int] = None
     setup: Optional[SecretManagerConnectionSetup] = None
 
@@ -232,7 +241,9 @@ class SecretEnvironment(AdminModel):
 class Secret(AdminModel):
     """
     A named secret: where its value lives, never the value. `environments` is where it may be
-    used; a secret with none is usable nowhere. `usages` is read by `get` only.
+    used; a secret with none is usable nowhere. `last_resolved_at` is when a run, a session or
+    a person last used the value, and `last_resolve_failed_at` and `last_resolve_error` when
+    and why that last failed. `usages` is read by `get` only.
     """
 
     name: str
@@ -247,6 +258,9 @@ class Secret(AdminModel):
     usage_count: Optional[int] = None
     last_tested_at: Optional[datetime] = None
     last_test_error: Optional[str] = None
+    last_resolved_at: Optional[datetime] = None
+    last_resolve_failed_at: Optional[datetime] = None
+    last_resolve_error: Optional[str] = None
     updated_at: Optional[datetime] = None
     usages: Optional[List[SecretUsage]] = None
 
