@@ -13,7 +13,11 @@ from paradime.apis.admin.secrets.types import (
     AzureSecretManagerSettingsInput,
     GcpSecretManagerSettings,
     GcpSecretManagerSettingsInput,
+    Secret,
+    SecretEnvironment,
+    SecretEnvironmentKind,
     SecretManagerCloud,
+    SecretManagerConnection,
     SecretManagerConnectionSettingsInput,
     SecretManagerConnectionStatus,
     SecretStore,
@@ -53,10 +57,18 @@ SECRET: Dict[str, Any] = {
     "connectionName": "AWS prod",
     "locator": "prod/db",
     "jsonKey": "password",
-    "usableByMembers": False,
+    "environments": {
+        "edges": [
+            {"node": {"kind": "BOLT", "slug": "production"}},
+            {"node": {"kind": "TURBO_CI", "slug": None}},
+        ]
+    },
     "usageCount": 2,
     "lastTestedAt": "2026-12-20T10:00:00+00:00",
     "lastTestError": None,
+    "lastResolvedAt": "2026-12-21T08:00:00+00:00",
+    "lastResolveFailedAt": "2026-12-20T07:00:00+00:00",
+    "lastResolveError": "Secret 'db_password' is not allowed in this environment (Turbo CI).",
     "updatedAt": "2026-12-19T09:00:00+00:00",
 }
 USAGE = {"kind": "CONNECTION", "key": "nightly", "detail": "Warehouse"}
@@ -305,18 +317,26 @@ class TestSecrets:
             "prod/db",
             json_key="password",
             description="The warehouse password",
+            environments=[
+                SecretEnvironment(kind=SecretEnvironmentKind.BOLT, slug="production"),
+                SecretEnvironment(kind=SecretEnvironmentKind.TURBO_CI),
+            ],
         )
 
         assert secret.connection_name == "AWS prod"
+        assert secret.environments == [
+            SecretEnvironment(kind=SecretEnvironmentKind.BOLT, slug="production"),
+            SecretEnvironment(kind=SecretEnvironmentKind.TURBO_CI),
+        ]
         assert transport.calls[0].variables == {
             "input": {
                 "name": "db_password",
                 "store": "AWS_SECRETS_MANAGER",
                 "connectionUid": "smc_1",
                 "locator": "prod/db",
-                "usableByMembers": False,
                 "jsonKey": "password",
                 "description": "The warehouse password",
+                "environments": [{"kind": "BOLT", "slug": "production"}, {"kind": "TURBO_CI"}],
             }
         }
         assert _flat(transport.calls[0].query) == _flat(
@@ -332,19 +352,28 @@ class TestSecrets:
         )
 
     def test_update_sends_only_what_was_given(self) -> None:
-        admin, transport = _admin(
-            {"updateSecret": {"secret": SECRET}}, {"updateSecret": {"secret": SECRET}}
-        )
+        admin, transport = _admin(*[{"updateSecret": {"secret": SECRET}}] * 4)
+        development = SecretEnvironment(kind=SecretEnvironmentKind.DEVELOPMENT)
 
-        admin.secrets.update("db_password", description="", usable_by_members=True)
+        admin.secrets.update("db_password", description="", environments=[development])
         admin.secrets.update("db_password", store=SecretStore.AWS_SSM_PARAMETER, locator="/prod/db")
+        admin.secrets.update("db_password", environments=[])
+        admin.secrets.update("db_password", environments=None)
 
         assert transport.calls[0].variables == {
-            "input": {"name": "db_password", "description": "", "usableByMembers": True}
+            "input": {
+                "name": "db_password",
+                "description": "",
+                "environments": [{"kind": "DEVELOPMENT"}],
+            }
         }
         assert transport.calls[1].variables == {
             "input": {"name": "db_password", "store": "AWS_SSM_PARAMETER", "locator": "/prod/db"}
         }
+        assert transport.calls[2].variables == {
+            "input": {"name": "db_password", "environments": []}
+        }
+        assert transport.calls[3].variables == {"input": {"name": "db_password"}}
         assert "mutation adminUpdateSecret($input: UpdateSecretInput!)" in transport.calls[0].query
 
     def test_test_returns_the_secret_with_the_time_of_the_test(self) -> None:
@@ -370,3 +399,23 @@ class TestSecrets:
         [secret] = list(admin.secrets.list())
 
         assert secret.store == SecretStore.UNKNOWN
+
+
+def test_a_secret_and_a_connection_say_when_they_were_last_used() -> None:
+    secret = Secret.parse_obj(SECRET)
+    connection = SecretManagerConnection.parse_obj(
+        {
+            "uid": "smc_1",
+            "name": "AWS prod",
+            "cloud": "AWS",
+            "lastResolvedAt": "2026-12-21T08:00:00+00:00",
+            "lastResolveFailedAt": None,
+            "lastResolveError": None,
+        }
+    )
+
+    assert secret.last_resolved_at is not None and secret.last_resolve_failed_at is not None
+    assert "not allowed" in (secret.last_resolve_error or "")
+    assert secret.last_resolved_at > secret.last_resolve_failed_at
+    assert connection.last_resolved_at == secret.last_resolved_at
+    assert connection.last_resolve_error is None

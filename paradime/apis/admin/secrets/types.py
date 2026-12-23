@@ -11,6 +11,9 @@ SECRET_MANAGER_CONNECTION_FIELDS = """
     status
     lastValidatedAt
     lastError
+    lastResolvedAt
+    lastResolveFailedAt
+    lastResolveError
     secretCount
     settings {
         __typename
@@ -62,10 +65,20 @@ SECRET_DETAIL_FIELDS = """
     connectionName
     locator
     jsonKey
-    usableByMembers
+    environments(first: 500) {
+        edges {
+            node {
+                kind
+                slug
+            }
+        }
+    }
     usageCount
     lastTestedAt
     lastTestError
+    lastResolvedAt
+    lastResolveFailedAt
+    lastResolveError
     updatedAt
 """
 
@@ -111,6 +124,22 @@ class SecretUsageKind(OpenEnum):
     USER_ENV_VAR = "USER_ENV_VAR"
     CONNECTION = "CONNECTION"
     USER_CONNECTION = "USER_CONNECTION"
+    UNKNOWN = "UNKNOWN"
+
+
+class SecretEnvironmentKind(OpenEnum):
+    """
+    A kind of environment a secret may be used in. `BOLT` and `AGENT` name one environment by
+    its slug. `TURBO_CI` is every Bolt schedule with Turbo CI on. `DEVELOPMENT` is the Code
+    IDE, each member's own variables and connections, and Paradime ADE. `RADAR` is the cost
+    connections.
+    """
+
+    BOLT = "BOLT"
+    AGENT = "AGENT"
+    TURBO_CI = "TURBO_CI"
+    DEVELOPMENT = "DEVELOPMENT"
+    RADAR = "RADAR"
     UNKNOWN = "UNKNOWN"
 
 
@@ -179,6 +208,9 @@ class SecretManagerConnection(AdminModel):
     settings: Optional[Any] = None
     last_validated_at: Optional[datetime] = None
     last_error: Optional[str] = None
+    last_resolved_at: Optional[datetime] = None
+    last_resolve_failed_at: Optional[datetime] = None
+    last_resolve_error: Optional[str] = None
     secret_count: Optional[int] = None
     setup: Optional[SecretManagerConnectionSetup] = None
 
@@ -196,9 +228,22 @@ class SecretUsage(AdminModel):
     detail: Optional[str] = None
 
 
+class SecretEnvironment(AdminModel):
+    """
+    One environment a secret may be used in. `slug` is the environment's slug for `BOLT` and
+    `AGENT`, and None for the other kinds.
+    """
+
+    kind: SecretEnvironmentKind
+    slug: Optional[str] = None
+
+
 class Secret(AdminModel):
     """
-    A named secret: where its value lives, never the value. `usages` is read by `get` only.
+    A named secret: where its value lives, never the value. `environments` is where it may be
+    used; a secret with none is usable nowhere. `last_resolved_at` is when a run, a session or
+    a person last used the value, and `last_resolve_failed_at` and `last_resolve_error` when
+    and why that last failed. `usages` is read by `get` only.
     """
 
     name: str
@@ -209,12 +254,21 @@ class Secret(AdminModel):
     connection_name: Optional[str] = None
     locator: Optional[str] = None
     json_key: Optional[str] = None
-    usable_by_members: Optional[bool] = None
+    environments: Optional[List[SecretEnvironment]] = None
     usage_count: Optional[int] = None
     last_tested_at: Optional[datetime] = None
     last_test_error: Optional[str] = None
+    last_resolved_at: Optional[datetime] = None
+    last_resolve_failed_at: Optional[datetime] = None
+    last_resolve_error: Optional[str] = None
     updated_at: Optional[datetime] = None
     usages: Optional[List[SecretUsage]] = None
+
+    @validator("environments", pre=True)
+    def _environments(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        return [edge["node"] for edge in value.get("edges") or []]
 
 
 class AwsSecretManagerSettingsInput(AdminInputModel):
@@ -262,6 +316,11 @@ class CheckSecretManagerConnectionInput(AdminInputModel):
     store: Optional[SecretStore] = None
 
 
+class SecretEnvironmentInput(AdminInputModel):
+    kind: SecretEnvironmentKind
+    slug: Optional[str] = None
+
+
 class CreateSecretInput(AdminInputModel):
     name: str
     store: SecretStore
@@ -269,7 +328,7 @@ class CreateSecretInput(AdminInputModel):
     locator: str
     json_key: Optional[str] = None
     description: Optional[str] = None
-    usable_by_members: Optional[bool] = None
+    environments: Optional[List[SecretEnvironmentInput]] = None
 
 
 class UpdateSecretInput(AdminInputModel):
@@ -279,4 +338,4 @@ class UpdateSecretInput(AdminInputModel):
     locator: Optional[str] = None
     json_key: Optional[str] = None
     description: Optional[str] = None
-    usable_by_members: Optional[bool] = None
+    environments: Optional[List[SecretEnvironmentInput]] = None

@@ -8,6 +8,8 @@ from paradime.apis.admin.exception import AdminConnectionTestFailedException
 from paradime.apis.admin.secrets.types import (
     AwsSecretManagerSettingsInput,
     Secret,
+    SecretEnvironment,
+    SecretEnvironmentKind,
     SecretManagerCloud,
     SecretManagerConnection,
     SecretStore,
@@ -31,6 +33,7 @@ SECRET = {
     "connectionUid": "smc_1",
     "connectionName": "AWS prod",
     "locator": "prod/db",
+    "environments": [{"kind": "BOLT", "slug": "production"}, {"kind": "TURBO_CI"}],
     "usageCount": 1,
     "usages": [{"kind": "CONNECTION", "key": "nightly", "detail": "Warehouse"}],
 }
@@ -162,6 +165,10 @@ def test_create_sends_the_store_connection_and_locator(fake_secrets: FakeSecrets
         "prod/db",
         "--json-key",
         "password",
+        "--environment",
+        "bolt:production",
+        "--environment",
+        "Turbo-CI",
     )
 
     assert result.exit_code == 0, result.output
@@ -174,10 +181,38 @@ def test_create_sends_the_store_connection_and_locator(fake_secrets: FakeSecrets
             "locator": "prod/db",
             "json_key": "password",
             "description": None,
-            "usable_by_members": False,
+            "environments": [
+                SecretEnvironment(kind=SecretEnvironmentKind.BOLT, slug="production"),
+                SecretEnvironment(kind=SecretEnvironmentKind.TURBO_CI),
+            ],
             "workspace_uid": None,
         }
     ]
+
+
+def test_create_without_an_environment_leaves_them_out(fake_secrets: FakeSecrets) -> None:
+    result = _run(
+        "create",
+        "db_password",
+        "--store",
+        "aws_secrets_manager",
+        "--connection",
+        "smc_1",
+        "--locator",
+        "prod/db",
+    )
+
+    assert result.exit_code == 0, result.output
+    assert fake_secrets.calls[0]["environments"] is None
+
+
+@pytest.mark.parametrize("value", ["bolt", "agent:", "turbo-ci:x", "development:dev", "nowhere"])
+def test_a_malformed_environment_is_refused(fake_secrets: FakeSecrets, value: str) -> None:
+    result = _run("update", "db_password", "--environment", value)
+
+    assert result.exit_code == 2
+    assert "--environment" in result.output
+    assert fake_secrets.calls == []
 
 
 def test_create_does_not_offer_the_paradime_store(fake_secrets: FakeSecrets) -> None:
@@ -190,7 +225,7 @@ def test_create_does_not_offer_the_paradime_store(fake_secrets: FakeSecrets) -> 
 
 
 def test_update_sends_only_the_options_given(fake_secrets: FakeSecrets) -> None:
-    result = _run("update", "db_password", "--description", "", "--not-usable-by-members")
+    result = _run("update", "db_password", "--description", "")
 
     assert result.exit_code == 0, result.output
     assert fake_secrets.calls == [
@@ -202,10 +237,34 @@ def test_update_sends_only_the_options_given(fake_secrets: FakeSecrets) -> None:
             "locator": UNSET,
             "json_key": UNSET,
             "description": "",
-            "usable_by_members": False,
+            "environments": UNSET,
             "workspace_uid": None,
         }
     ]
+
+
+def test_update_replaces_or_clears_the_environments(fake_secrets: FakeSecrets) -> None:
+    replaced = _run(
+        "update", "db_password", "--environment", "agent:default", "--environment", "radar"
+    )
+    cleared = _run("update", "db_password", "--no-environments")
+    both = _run("update", "db_password", "--environment", "radar", "--no-environments")
+
+    assert (replaced.exit_code, cleared.exit_code, both.exit_code) == (0, 0, 2)
+    assert [call["environments"] for call in fake_secrets.calls] == [
+        [
+            SecretEnvironment(kind=SecretEnvironmentKind.AGENT, slug="default"),
+            SecretEnvironment(kind=SecretEnvironmentKind.RADAR),
+        ],
+        [],
+    ]
+
+
+def test_get_shows_where_the_secret_may_be_used(fake_secrets: FakeSecrets) -> None:
+    result = _run("get", "db_password")
+
+    assert result.exit_code == 0, result.output
+    assert "bolt:production, turbo-ci" in result.output
 
 
 def test_test_reports_a_failed_read(fake_secrets: FakeSecrets) -> None:
