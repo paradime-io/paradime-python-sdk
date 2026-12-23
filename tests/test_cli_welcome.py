@@ -32,6 +32,12 @@ def cli_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(api_client_module.requests, "post", lambda **kwargs: FakeResponse())
 
 
+@pytest.fixture
+def at_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_module, "_stderr_is_terminal", lambda: True)
+
+
+@pytest.mark.usefixtures("at_a_terminal")
 def test_the_welcome_panel_goes_to_stderr() -> None:
     result = CliRunner().invoke(cli_module.cli, ["bolt", "run", "daily", "--json"])
 
@@ -47,3 +53,22 @@ def test_json_output_on_stdout_is_only_json() -> None:
         "run_id": 7,
         "url": "https://app.paradime.io/bolt/run_id/7",
     }
+
+
+def test_no_welcome_panel_when_stderr_is_not_a_terminal() -> None:
+    # Bolt, CI and scripts: stderr is captured, so the panel would only add noise to logs.
+    result = CliRunner().invoke(cli_module.cli, ["bolt", "run", "daily"])
+
+    assert result.exit_code == 0, result.output
+    assert "Getting started" not in result.stderr
+    assert "Getting started" not in result.stdout
+
+
+@pytest.mark.usefixtures("at_a_terminal")
+def test_paradime_no_welcome_hides_the_panel_at_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PARADIME_NO_WELCOME", "1")
+
+    result = CliRunner().invoke(cli_module.cli, ["version"])
+
+    assert result.exit_code == 0, result.output
+    assert "Getting started" not in result.stderr

@@ -1,4 +1,5 @@
 import os
+import sys
 
 import click
 from dotenv import load_dotenv
@@ -30,7 +31,18 @@ def cli(ctx: click.Context) -> None:
     check_for_new_version()
 
 
+def _stderr_is_terminal() -> bool:
+    try:
+        return sys.stderr.isatty()
+    except (AttributeError, ValueError):
+        return False
+
+
 def _show_welcome() -> None:
+    # Only for a person at a terminal. In Bolt, CI and scripts stderr is captured,
+    # and the panel would add ~30 lines to the log of every command.
+    if not _stderr_is_terminal() or os.environ.get("PARADIME_NO_WELCOME"):
+        return
     sdk_version = get_sdk_version()
     workspace_endpoint = os.environ.get("PARADIME_API_ENDPOINT", os.environ.get("API_ENDPOINT"))
     console.welcome_panel(version=sdk_version, workspace_endpoint=workspace_endpoint)
